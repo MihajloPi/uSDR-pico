@@ -24,6 +24,7 @@ describes the hardware and the C firmware of its time:
 | v3.00, v3.10 | 16x2 characters | `CODEv3.zip` |
 | v4.00, v4.10 | 320x240 graphical | `CODEv4.zip`, `CODEv4.1.zip`, `PCBv4.zip` |
 
+The v4 board designs are also in the [KiCad project](hardware.md#kicad-project).
 `PCBv4.1 DRAFT.zip` contains a newer, unfinished board design. See
 [Hardware](hardware.md#v41-draft-boards) before using it.
 

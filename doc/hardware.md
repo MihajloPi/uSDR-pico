@@ -1,8 +1,8 @@
 # Hardware
 
 The radio is a stack of five boards of 2" x 3.7" (51 x 94 mm), joined by an
-11-pin bus. This page describes the v4.0 boards. The KiCad projects are in
-`package/PCBv4.zip`.
+11-pin bus. This page describes the v4.0 boards. The designs are in the
+[KiCad project](#kicad-project).
 
 > [!WARNING]
 > The v4.0 boards don't work properly without modifications. See the
@@ -206,9 +206,33 @@ connects the RF signals on the right side.
 ![Placement of the boards in the enclosure](images/mechanical-layout.png)
 ![Inside of the enclosure](images/enclosure.jpg)
 
+## KiCad project
+
+Open `kicad/uSDR-pico.kicad_pro` in KiCad 7 or newer to browse all boards. The
+main schematic has one sheet for each board:
+
+| Folder | Contents |
+|---|---|
+| `kicad/v4.0` | The five v4.0 boards |
+| `kicad/v4.1-draft` | The [v4.1 draft](#v41-draft-boards) boards, and an audio schematic without PCB |
+
+KiCad links only one PCB to a project. Each board therefore also has its own
+project file, for example `kicad/v4.0/RX.kicad_pro`. Both use the same schematic
+file, so a change is visible in both. Use the board's own project to:
+
+- update the PCB from the schematic
+- run the electrical rules check (ERC)
+- export a netlist or parts list
+
+The boards use the same component numbers, so these functions give wrong results
+in the main project. Don't annotate the schematics there either, or the numbers
+no longer match the boards.
+
+The production files (Gerbers) of the v4.0 boards are in `package/PCBv4.zip`.
+
 ## v4.1 draft boards
 
-`package/PCBv4.1 DRAFT.zip` contains a design that includes the CPU-IO, RX and
+`kicad/v4.1-draft` contains a design that includes the CPU-IO, RX and
 BPF patches. It is not finished.
 
 > [!WARNING]

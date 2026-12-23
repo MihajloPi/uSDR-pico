@@ -139,7 +139,8 @@ The original PDF manuals are kept as an [archive](doc/README.md#pdf-archive).
 | `src` | C++ source files, with the display fonts in `src/fonts` |
 | `inc` | Header files. `inc/usdr.h` has the pin assignments and build options |
 | `doc` | Documentation |
-| `package` | Archived PCB designs and older firmware packages |
+| `kicad` | KiCad project with the schematics and PCBs of all boards |
+| `package` | Archived PCB designs with production files, and older firmware packages |
 | `.github` | The workflow that builds the firmware on GitHub |
 
 ## Ideas for further work

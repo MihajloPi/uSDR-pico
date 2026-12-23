@@ -3,3 +3,10 @@ build/
 
 # Local editor settings
 .vscode/
+
+# KiCad local settings, backups and lock files
+*.kicad_prl
+*-backups/
+fp-info-cache
+~*.lck
+_autosave-*
