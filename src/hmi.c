@@ -586,11 +586,15 @@ void HmiEvaluate(void) {
       ptt_state--;
     }
   }
-  if (ptt_state == PTT_DEBOUNCE) {  // Reset PTT when debounced level high
-    ptt_active = false;
-  }
-  if (ptt_state == 0) {  // Set PTT active when debounced level low
-    ptt_active = true;
+  switch (ptt_state) {
+    case PTT_DEBOUNCE:  // Reset PTT when debounced level high
+      ptt_active = false;
+      break;
+    case 0:  // Set PTT active when debounced level low
+      ptt_active = true;
+      break;
+    default:  // Still debouncing, keep current state
+      break;
   }
 
   // Redraw display, assuming layout is not changed
@@ -638,8 +642,8 @@ void HmiInit(void) {
   gpio_set_dir_out_masked(GP_MASK_OUT);
 
   // Init input GPIOs
-  gpio_init_mask(GP_MASK_IN | GP_PTT_IN);
-  gpio_set_dir_in_masked(GP_MASK_IN | GP_PTT_IN);
+  gpio_init_mask(GP_MASK_IN | (1 << GP_PTT_IN));
+  gpio_set_dir_in_masked(GP_MASK_IN | (1 << GP_PTT_IN));
 
   // Enable pull-ups
   gpio_pull_up(GP_ENC_A);

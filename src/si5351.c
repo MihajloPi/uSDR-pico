@@ -396,28 +396,30 @@ void SiSetMsi(int i) {
     data[0] = SI_SYNTH_MS1;  // Same data in synthesizer
     I2cPutData(i2c0, I2C_VFO, data, 9, false);
 
-    // Phase is 90 or 270 deg?
-    if ((vfo[0].phase == PH090) || (vfo[0].phase == PH270)) {
-      data[0] = SI_CLK1_PHOFF;
-      data[1] = vfo[0].msi;  // offset == MSi for 90deg
-      I2cPutData(i2c0, I2C_VFO, data, 2, false);
-    } else {  // Phase is 0 or 180 deg
-      data[0] = SI_CLK1_PHOFF;
-      data[1] = 0;  // offset == 0 for 0deg
-      I2cPutData(i2c0, I2C_VFO, data, 2, false);
+    data[0] = SI_CLK1_PHOFF;
+    switch (vfo[0].phase) {
+      case PH090:
+      case PH270:
+        data[1] = vfo[0].msi;  // offset == MSi for 90deg
+        break;
+      default:        // Phase is 0 or 180 deg
+        data[1] = 0;  // offset == 0 for 0deg
+        break;
     }
-    // Phase is 180 or 270 deg?
-    if ((vfo[0].phase == PH180) || (vfo[0].phase == PH270)) {
-      data[0] = SI_CLK0_CTL;              // set the invert flag
-      data[1] = SI_VFO0CTL;               // CLK0: nonINV
-      data[2] = SI_VFO0CTL | SI_CLK_INV;  // CLK1: INV
-      I2cPutData(i2c0, I2C_VFO, data, 3, false);
-    } else {
-      data[0] = SI_CLK0_CTL;  // set the invert flag
-      data[1] = SI_VFO0CTL;   // CLK0: nonINV
-      data[2] = SI_VFO0CTL;   // CLK1: nonINV
-      I2cPutData(i2c0, I2C_VFO, data, 3, false);
+    I2cPutData(i2c0, I2C_VFO, data, 2, false);
+
+    data[0] = SI_CLK0_CTL;  // set the invert flag
+    data[1] = SI_VFO0CTL;   // CLK0: nonINV
+    switch (vfo[0].phase) {
+      case PH180:
+      case PH270:
+        data[2] = SI_VFO0CTL | SI_CLK_INV;  // CLK1: INV
+        break;
+      default:                 // Phase is 0 or 90 deg
+        data[2] = SI_VFO0CTL;  // CLK1: nonINV
+        break;
     }
+    I2cPutData(i2c0, I2C_VFO, data, 3, false);
 
     // Reset PLL A (use with care, this causes a click)
     data[0] = SI_PLL_RESET;

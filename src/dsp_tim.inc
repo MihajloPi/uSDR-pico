@@ -218,7 +218,8 @@ bool __not_in_flash_func(Tx)(void) {
        */
       qh = a_s[7];
       break;
-    default:
+    default:  // No modulation defined (e.g. CW), keep Q at bias level
+      qh = 0;
       break;
   }
 
