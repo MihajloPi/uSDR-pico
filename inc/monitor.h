@@ -1,15 +1,15 @@
-#ifndef __MONITOR_H__
-#define __MONITOR_H__
-/* 
+#ifndef USDR_PICO_MONITOR_H_
+#define USDR_PICO_MONITOR_H_
+/*
  * monitor.h
  *
  * Created: Mar 2021
  * Author: Arjan te Marvelde
  *
- * See monitor.c for more information 
+ * See monitor.c for more information
  */
 
-void mon_init();
-void mon_evaluate(void);
+void MonInit();
+void MonEvaluate(void);
 
-#endif
+#endif  // USDR_PICO_MONITOR_H_

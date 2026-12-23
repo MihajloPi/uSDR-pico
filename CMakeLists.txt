@@ -23,18 +23,18 @@ pico_sdk_init()
 # Sources are in src/ (fonts in src/fonts/), headers in inc/
 #
 # Add executable. Default name is the project name, version 0.1
-# uSDR.c	main loop and initialisation of the software
+# usdr.c	main loop and initialisation of the software
 # lcd.c		LCD driver stuff; pay attention, X different HW implementations exist
 # si5351.c	The drivers for setting output frequency and phase in the SI5351 chip
 # dsp.c		The signal processing stuff, either timedomain or frequency domain
-#		(it #includes dsp_tim.c or dsp_fft.c, so do not add those to the list below)
+#		(it #includes dsp_tim.inc or dsp_fft.inc, so do not add those to the list below)
 # fix_fft.c	The FFT transformations in fixed point format
 # hmi.c		All user interaction, controlling freq, modulation, levels, etc
 # monitor.c	A tty shell on a serial interface
 # relay.c	Switching for the band filter and attenuator relays
-# font?.c	Graphical character fonts
+# font*.c	Graphical character fonts
 add_executable(uSDR-Pico 
-	src/uSDR.c
+	src/usdr.c
 	src/lcd.c
 	src/si5351.c
 	src/dsp.c
@@ -47,12 +47,12 @@ add_executable(uSDR-Pico
 	src/fonts/font16.c
 	src/fonts/font20.c
 	src/fonts/font24.c
-	src/fonts/fontub.c
-	src/fonts/fontubb.c
-	src/fonts/fontAR.c
-	src/fonts/fontGR.c
-	src/fonts/fontSYM32.c
-	src/fonts/fontSYM16.c
+	src/fonts/font_ub.c
+	src/fonts/font_ubb.c
+	src/fonts/font_ar.c
+	src/fonts/font_gr.c
+	src/fonts/font_sym32.c
+	src/fonts/font_sym16.c
 )
 
 target_include_directories(uSDR-Pico PRIVATE inc)

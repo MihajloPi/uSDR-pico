@@ -1,0 +1,21 @@
+# Google C/C++ style, see https://google.github.io/styleguide/cppguide.html
+BasedOnStyle: Google
+Language: Cpp
+DerivePointerAlignment: false
+PointerAlignment: Left
+InsertBraces: true
+RemoveSemicolon: true
+RemoveParentheses: ReturnStatement
+# Keep the pin, register and colour tables readable
+AlignConsecutiveMacros: Consecutive
+# Comments contain diagrams and register tables that must not be re-wrapped
+ReflowComments: false
+# Order: own header, C system headers, Pico SDK headers, project headers
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<.*>$'
+    Priority: 1
+  - Regex: '^"(pico|hardware)[/.]'
+    Priority: 2
+  - Regex: '^".*"$'
+    Priority: 3
