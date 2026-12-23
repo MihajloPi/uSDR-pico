@@ -1,132 +1,108 @@
-![uSDR-Pico 4](https://github.com/ArjanteMarvelde/uSDR-pico/blob/main/doc/uSDR-Pico-4.jpg)  
+# uSDR-Pico
 
-The new V4.0 is now available:  
-- Integrated audio on the CPU board  
-- Moved VFO to Mixer board    
-- Use discrete MMIC for LNA on RX board  
-- New low power TX board  
-- New layout BPF board  
-- Proper bus connectors for all 5 boards,  
-- Increased board size: 2" x 3.7", with the bus connectors this enables a cleaner stack  
-- LCD graphical display (ILI9341 based: 320x240)  
-- No more RS232, replaced with USB interface which can also be used for programming  
-- Recalculated all filters  
+An experimental HF transceiver built around the Raspberry Pi Pico. All
+modulation, demodulation and filtering is done in software on the Pico's RP2040
+processor.
 
-The V4.0 schematics are now available in KiCAD format, so open for all to adapt. In the package I included a library with some dedicated definitions. Note that there are some patches needed to make things functional. These are described in the documentation. New software to run on this upgrade is also available as a package. Please update your SDK before building.
+![The uSDR-Pico in its enclosure](doc/uSDR-Pico-4.jpg)
 
-The V4.1 SW package is also available. This version only works when the patches on the HW have been made, as described in the [V4.10](https://github.com/ArjanteMarvelde/uSDR-pico/blob/main/doc/uSDR%20-%20v4.10.pdf) documentation. 
+This repository contains the firmware, the PCB designs and the documentation.
+It is a fork of [ArjanteMarvelde/uSDR-pico](https://github.com/ArjanteMarvelde/uSDR-pico)
+by Arjan te Marvelde (PE1ATM), who designed the hardware and wrote the original
+firmware. In this fork the firmware has been restructured and converted to C++.
 
-Still to be done:   
-- More software updates   
+> [!NOTE]
+> This is a platform for experiments, not a finished kit. The C++ firmware
+> matches the C version in simulation, but has not been tested on a radio yet.
+> See the [known limitations](doc/user-manual.md#known-limitations).
 
-# uSDR-pico
-This Git repository contains a Micro-SDR implementation, based on a RP2040 Pi Pico.  
+## Features
 
-The project is highly experimental, foremost intended to investigate how the Pico HW and SDK work with an application like this. Also, it is a platform to experiment with digital signal processing techniques. The repository contains the code for an experimental implementation of the control and signal processing for a Quadrature Sampling Detector (QSD) and - Exciter (QSE) based transceiver. 
-For completeness, the repository contains the electronic design of some modules that cover the mixing, filtering and RF amplification, as I have implemented in my prototype. See the *doc* subdirectory for full documentation.   
+- Tuning from 100 Hz to 30 MHz in steps of 100 Hz to 10 MHz
+- USB, LSB and AM, plus CW reception
+- Five switched band filters, a 10 dB preamplifier and 10 to 30 dB attenuation
+- Push-to-talk and voice-activated transmission (VOX)
+- 320x240 colour display, rotary encoder and four buttons
+- Command shell over USB for testing and diagnostics
+- Two signal processing engines: frequency domain (FFT, the default) and time
+  domain
 
-The ZIP files contain a consistent package, but the latest code with all the bug fixes and some new features is contained in the *src* and *inc* directories.  
-Starting with the V3.00 package **uSDR-pico** contains *two signal processing engines*, selectable with *kUseFftEngine* in inc/usdr.h. The first engine is the  time domain processor, more or less as in V2.00, and the second engine is a new FFT-based frequency domain processor.  
-For a more detailed description of the software and the hardware, again refer to the elaborate documentation.  
+## How it works
 
-The processor platform is a Pi Pico module, with an RP2040 device. This processor has dual cores running at 125MHz each, and a very configurable I/O which eases the HW design enormously. The platform can be overclocked, but some functions seem to become unstable when pushed too far. It is one of the topics for further investigation, although performance-wise not neccessary at the moment.
-The software is distributed over the two cores: *core0* takes care of all user I/O and control functions, while *core1* performs all of the signal processing. The *core1* functionality consists of a TX-branch and an RX-branch, each invoked by a function that is synchronized by a timer every 64usec. Hence the signal processing rythm on *core1* effectively is 15.625kHz.  
-On *core1* the three ADC channels are continuously sampled at maximum speed in round-robin mode. Samples are therefore taken every 6usec for each channel, maximum jitter between I and Q channels is 2usec, which has a negligible effect in the audio domain.  
-For the time domain processing the TX and RX functions are executed within every 64usec timeslot, but for the frequency domain processing the samples are collected until half an FFT buffer is filled (512 samples), and hence this happens every 32msec (in background).  
-On *core0* the main loop takes care of user I/O, all other controls and the monitor port. There is also a LED flashing timer callback functioning as a heartbeat.
+```mermaid
+flowchart LR
+  ANT([Antenna]) <--> TX[TX board<br>power amplifier,<br>antenna relay]
+  TX --> BPF[BPF board<br>band filters] --> RX[RX board<br>preamplifier,<br>attenuators] --> MIX[Mixer board<br>QSD, QSE, Si5351 VFO]
+  MIX --> TX
+  MIX <-->|I and Q| CPU[CPU-IO board<br>Raspberry Pi Pico]
+  CPU <--> UI([Display, encoder, buttons,<br>audio, PTT, USB])
+```
 
-The Pico controls an Si5351A clock module to obtain the switching clock for the QSE and QSD. The module outputs two synchronous square wave clocks on ch 0 and 1, whith selectable phase difference (0, 90, 180 or 270 degrees). The clock on ch2 is free to be used for other goals. The module is controlled over one of the I2C channels.
-The display is a standard 16x2 LCD, but with an I2C interface. The display is connected through the other I2C channel, as well as the bus expanders for controlling the various relays.
+The mixer board converts a slice of the RF spectrum down to two low frequency
+signals, I and Q. The Pico samples these 15,625 times per second and calculates
+the audio. For transmission, it does the reverse. One processor core does the
+signal processing, the other handles the display and controls.
 
-## Open issues: 
-- [ ] all SW to be tested on new v4.10 HW
-- [ ] add simple waterfall over the 7.8kHz FFT band, as tuning assist  
-- [ ] upgrade SDK and HW to the Pico 2 board
-- [ ] audio interface over USB  
- 
+## Quick start
 
-## Installing and using the SDK: 
-Forget about collecting all the tooling manually in Windows, and avoid going through the hassle of keeping all things in sync. Instead, use Ubuntu on WSL (Windows Subsystem for Linux) and use the command line interface to generate your build. You can still edit the source files in Windows e.g. with Notepad++.  
-### Ubuntu on WSL 
-Make sure that virtualization is enabled in BIOS  
-open Powershell as administrator  
-- wsl --install
+On Ubuntu, or Ubuntu in WSL on Windows:
 
-restart computer  
-open Powershell as administrator  
-- wsl.exe --list --online  
-(to see the list of distro's)  
-- wsl.exe --install [Distro]  
-(I have used *Ubuntu-24.04*)
+```sh
+sudo apt install cmake build-essential git gcc-arm-none-eabi \
+    libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+git clone https://github.com/MihajloPi/uSDR-pico.git
+cd uSDR-pico
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+    -DPICO_SDK_FETCH_FROM_GIT=1 -DPICO_SDK_FETCH_FROM_GIT_TAG=2.3.1
+cmake --build build --parallel
+```
 
-exit Powershell  
-run ubuntu from the Start menu  
-- sudo apt update  
-- sudo apt upgrade  
-- sudo apt install cmake gcc-arm-none-eabi build-essential libnewlib-arm-none-eabi git  
-### Get SDK and other stuff 
-run ubuntu from the Start menu  
-- cd ~  
-- mkdir pico  
-- cd pico  
-- git clone -b master https://github.com/raspberrypi/pico-sdk.git  
-- cd pico-sdk  
-- git submodule update --init   
-- cd ~/pico  
-- git clone -b master https://github.com/raspberrypi/pico-examples.git  
-- cd ~  
-- nano .bashrc  
-add to the end: *export PICO_SDK_PATH=~/pico/pico-sdk*  
-(now the *CMakeLists.txt* file no longer needs to set this)  
-- save file and exit nano  
-- exit  
-### Test with blink example  
-run ubuntu from the Start menu  
-- cd ~/pico/pico-examples  
-- mkdir build  
-- cd build  
-- cmake ..  
-- cd blink  
-- make
-  
-### Some hints  
-In Ubuntu the windows C:\ is available under **/mnt/c**  
-Likewise, the Documents folder: **/mnt/c/Users/<user>/Documents**  
-Use "explorer.exe ." to open a windows explorer in the current directory  
-  
-## Project structure  
+Hold the BOOTSEL button while connecting the Pico to USB, and copy
+`build/uSDR-Pico.uf2` to the drive that appears. The
+[getting started guide](doc/getting-started.md) explains each step, and how to
+download ready-built firmware instead.
+
+## Documentation
+
+| Page | Read this to |
+|---|---|
+| [Getting started](doc/getting-started.md) | Build the firmware and load it on the Pico |
+| [User manual](doc/user-manual.md) | Operate the radio and use the command shell |
+| [Hardware](doc/hardware.md) | Build and wire the boards, including the required patches |
+| [Software architecture](doc/architecture.md) | Find your way around the code |
+| [Signal processing](doc/signal-processing.md) | Understand how signals are received and transmitted |
+| [Development guide](doc/development.md) | Change the firmware |
+
+The original PDF manuals are kept as an [archive](doc/README.md#pdf-archive).
+
+## Repository layout
+
 | Folder | Contents |
 |---|---|
-| *src* | C++ source files |
-| *src/fonts* | Character fonts for the LCD |
-| *inc* | Header files, including the build options in *usdr.h* |
-| *doc* | Documentation |
-| *package* | Archived software and PCB packages |
+| `src` | C++ source files, with the display fonts in `src/fonts` |
+| `inc` | Header files. `inc/usdr.h` has the pin assignments and build options |
+| `doc` | Documentation |
+| `package` | Archived PCB designs and older firmware packages |
+| `.github` | The workflow that builds the firmware on GitHub |
 
-Every push to the main branch is also built by GitHub Actions; the resulting firmware can be downloaded from the workflow run in the Actions tab.  
+## Ideas for further work
 
-## Building uSDR-pico:    
-In ubuntu, git clone the uSDR-pico files: "cd ~~/pico; git clone https://github.com/ArjanteMarvelde/uSDR-pico".  
-Create the build folder: "mkdir ~~/pico/uSDR-pico/build".  
-The SDK location is taken from the *PICO_SDK_PATH* environment variable, which in line with above installation is "~/pico/pico-sdk". There is no need to edit **CMakeLists.txt** for this.  
-Now create the build environment, "cd ~/pico/uSDR-pico/build; cmake ..".  
-*Note* that every time you change something in **CMakeLists.txt** (like adding another source file to the build) you will have to clean the build folder and execute cmake once more: "cd ~/pico/uSDR-pico/build; rm -rf *; cmake ..".   
+- Test the firmware on the v4.1 hardware
+- Add a waterfall display as tuning aid
+- Support the Pico 2
+- Audio over USB
 
-Now you have initialized the build environment and by executing **make** in the **build** folder, all SDK libraries and finally the Pi Pico loadable file **uSDR-Pico.uf2** will be created.  
-*Note that when environment errors are encountered, it may help to empty the build folder and re-issue the cmake command.*   
-Rebooting the Pico while the bootsel button is pressed will open a Windows Explorer window with the Pico shown as a Mass Storage Device (e.g. drive E:). Moving **uSDR-Pico.uf2** from the build to the Pico drive is as easy as dragging and dropping this file in windows explorer.  
-  
-## Releases  
-Stable packages are archived in zip files. The source files in the *src* and *inc* folders are newest and could be used to replace files from the zip archive. There are pre-built UF2 files for three display types, which could be tried. However, there are too many differnt types and addresses, so it is better to build a fresh one for your own implementation.   
-The PCB files have been made with Eagle 5.11, and can be modified or otherwise re-used when needed. The CAM files for each board are packaged in separate zips, these can be used as-is to order PCBs.  
+## License
 
-# Background
-The Raspberry website contains the manuals, of which the *C-SDK description*, the *RP2040 datasheet* and the *Pico Pinout* are absolute must-reads when you start writing software.    
-For calculating filters I have used the free software from [Iowa Hills](http://www.iowahills.com/8DownloadPage.html) (website has been down for a while, but files can be found using [Wayback Machine]( https://web.archive.org/web/20210819042054/http://www.iowahills.com/8DownloadPage.html))  
-I also used the online FIR filter calculator [T-Filter](http://t-filter.engineerjs.com/) 
+From the original author:
 
-# Copyright notice
-**The code and electronic designs as well as the implementations presented in this repository can be copied and modified freely, for non-commercial use.
-Use for commercial purposes is allowed as well, as long as a reference to this repository is included in the product.**
+> The code and electronic designs as well as the implementations presented in
+> this repository can be copied and modified freely, for non-commercial use.
+> Use for commercial purposes is allowed as well, as long as a reference to this
+> repository is included in the product.
 
-See also my [Wave Form Generator](https://github.com/ArjanteMarvelde/uWFG-Pico) project. 
+Some of the font files are by STMicroelectronics and carry their own license
+text.
+
+See also the author's
+[Wave Form Generator](https://github.com/ArjanteMarvelde/uWFG-Pico) project.
