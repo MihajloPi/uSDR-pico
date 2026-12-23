@@ -27,6 +27,10 @@ class TimeEngine {
   bool ExchangeTx(int32_t a);
   void ProcessRx(Mode mode);
   void ProcessTx(Mode mode);
+
+  // Removes old samples. Reception and transmission share buffers, so use this
+  // when switching between them.
+  void Clear();
   void CaptureLoad() {}
   void PrintStatus() const {}
 

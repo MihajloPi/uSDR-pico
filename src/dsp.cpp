@@ -54,6 +54,9 @@ constexpr int kTxAgcTop = 2047;
 // Time to wait before releasing TX mode
 constexpr int kVoxLingerMs = 500;
 
+constexpr int kMaxTxBlocks =
+    kTxTimeLimitS * kSampleRate / Dsp::Engine::kBlockSize;
+
 /*
  * Level measurement uses a simple regression IIR single pole low pass filter:
  *  y(n) = y(n-1) + (x(n) - y(n-1)>>b)
@@ -407,24 +410,45 @@ void __not_in_flash("Dsp") Dsp::Run() {
 
   block_overrun_ = 0;
 
+  Mode mode = mode_;
   while (true) {
     sem_acquire_blocking(&block_ready_);
     UpdateVox();
 
     if (tx_enabled_) {             // Use previous setting
       gpio_put(kPinPttOut, true);  // Drive PTT high (active)
-      engine_.ProcessTx(mode_);
+      engine_.ProcessTx(mode);
     } else {
       gpio_put(kPinPttOut, false);  // Drive PTT low (inactive)
-      engine_.ProcessRx(mode_);
+      engine_.ProcessRx(mode);
     }
 
-    /** Activate transmission **/
-    tx_enabled_ = vox_active_ || ptt_active_ || tx_forced_;
+    // Settings for the next block. The mode is copied, because it can change
+    // at any time and CW may not be transmitted.
+    mode = mode_;
+    const bool transmit = MayTransmit(mode);
+    if (transmit != tx_enabled_) {
+      engine_.Clear();
+    }
+    tx_enabled_ = transmit;
 
     --block_overrun_;
     engine_.CaptureLoad();
   }
+}
+
+// Returns whether to transmit the next block, and guards the time limit
+bool __not_in_flash("Dsp") Dsp::MayTransmit(Mode mode) {
+  if (!vox_active_ && !ptt_active_ && !tx_forced_) {
+    tx_blocks_ = 0;
+    return false;
+  }
+  // CW transmission is not implemented, the signal would be undefined
+  if ((mode == Mode::kCw) || (tx_blocks_ >= kMaxTxBlocks)) {
+    return false;
+  }
+  ++tx_blocks_;
+  return true;
 }
 
 // Compares actual audio level with set threshold

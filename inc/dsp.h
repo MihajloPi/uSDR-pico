@@ -51,7 +51,8 @@ class Dsp {
   void SetVox(VoxLevel level);
   void SetAgc(AgcSpeed speed) { agc_speed_ = speed; }
 
-  // Transmission starts when PTT or VOX is active, or when forced
+  // Transmission starts when PTT or VOX is active, or when forced. It stops
+  // after kTxTimeLimitS. There is no transmission in CW mode.
   void SetPtt(bool active) { ptt_active_ = active; }
 
   // Keeps transmitting while enabled, regardless of PTT and VOX
@@ -85,6 +86,7 @@ class Dsp {
   void UpdateBias();
   void UpdateIfGain();
   void UpdateVox();
+  bool MayTransmit(Mode mode);
 
   uint16_t rssi_level() const { return rssi_ >> 16; }
   uint16_t audio_level() const { return audio_level_ >> 16; }
@@ -100,6 +102,7 @@ class Dsp {
   volatile bool ptt_active_ = false;
   volatile bool tx_forced_ = false;
   volatile bool tx_enabled_ = false;  // TX branch active
+  int tx_blocks_ = 0;  // Nr of blocks transmitted since the last release
 
   volatile AgcSpeed agc_speed_ = AgcSpeed::kSlow;
   int32_t if_gain_ = 1 << 16;  // Integrator for if_agc_ (fixed point 16.16)

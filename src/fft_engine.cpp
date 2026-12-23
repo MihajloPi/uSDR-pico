@@ -151,6 +151,12 @@ bool __not_in_flash("FftEngine") FftEngine::Advance() {
   return true;
 }
 
+void FftEngine::Clear() {
+  memset(i_buf_, 0, sizeof(i_buf_));
+  memset(q_buf_, 0, sizeof(q_buf_));
+  memset(a_buf_, 0, sizeof(a_buf_));
+}
+
 void __not_in_flash("FftEngine") FftEngine::CaptureLoad() { load_ = tick_; }
 
 void FftEngine::PrintStatus() const {

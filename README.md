@@ -22,7 +22,7 @@ firmware. In this fork the firmware has been restructured and converted to C++.
 - USB, LSB and AM, plus CW reception
 - Five switched band filters, a 10 dB preamplifier and 10 to 30 dB attenuation
 - Automatic gain control with two speeds
-- Push-to-talk and voice-activated transmission (VOX)
+- Push-to-talk and voice-activated transmission (VOX), with a time limit
 - 320x240 colour display, rotary encoder and four buttons
 - Command shell over USB for testing and diagnostics
 - Two signal processing engines: frequency domain (FFT, the default) and time
@@ -138,6 +138,7 @@ The original PDF manuals are kept as an [archive](doc/README.md#pdf-archive).
 |---|---|
 | `src` | C++ source files, with the display fonts in `src/fonts` |
 | `inc` | Header files. `inc/usdr.h` has the pin assignments and build options |
+| `test` | Automatic tests, which run on a PC |
 | `doc` | Documentation |
 | `kicad` | KiCad project with the schematics and PCBs of all boards |
 | `package` | Archived PCB designs with production files, and older firmware packages |

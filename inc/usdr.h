@@ -18,6 +18,10 @@ namespace usdr {
 // Set this to true to use the FFT engine, false for the time domain engine
 inline constexpr bool kUseFftEngine = true;
 
+// Maximum duration of a transmission in seconds. After that, the radio only
+// transmits again when PTT, VOX and the "pt" command have all been released.
+inline constexpr int kTxTimeLimitS = 180;
+
 /* GPIO assignments and pinning */
 
 // Pins 1, 2, 4 and 5 (GPIO 0-3) are auxiliary

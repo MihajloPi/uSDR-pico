@@ -6,8 +6,8 @@ from GitHub, or [build it yourself](#build-the-firmware). After that,
 
 ## Download the firmware
 
-GitHub builds the firmware after every push to `main` and for every pull request
-to it.
+GitHub builds the firmware after every push and for every pull request
+to `main`.
 
 1. Open the **Actions** tab of the repository and select the latest successful
    run. You need to be signed in to GitHub to download from it.

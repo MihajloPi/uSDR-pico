@@ -35,6 +35,10 @@ class FftEngine {
   void ProcessRx(Mode mode);
   void ProcessTx(Mode mode);
 
+  // Removes old samples. Reception and transmission share buffers, so use this
+  // when switching between them.
+  void Clear();
+
   // Captures how far we are in sampling the next block
   void CaptureLoad();
 

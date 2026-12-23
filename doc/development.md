@@ -92,13 +92,39 @@ pointer to the object.
 
 ## Automatic builds
 
-The workflow in `.github/workflows` builds the firmware for each push and pull
-request to `main`. It uses a fixed SDK version, set by `PICO_SDK_VERSION`. Update
-that number, and the one in [Getting started](getting-started.md), to move to a
-newer SDK.
+The workflow in `.github/workflows` runs the [automatic tests](#automatic-tests)
+and builds the firmware, for each push and for pull requests to `main`. It uses
+a fixed SDK version, set by `PICO_SDK_VERSION`. Update that number, and the one in
+[Getting started](getting-started.md), to move to a newer SDK.
 
-There are no automatic tests. Test changes on a radio, with a dummy load
-connected:
+## Automatic tests
+
+The tests in `test` run the firmware on a Linux PC or in WSL, without a Pico or
+the Pico SDK. You need CMake 3.20 or newer and GCC:
+
+```sh
+cmake -S test -B build/test
+cmake --build build/test --parallel
+ctest --test-dir build/test --output-on-failure
+```
+
+| File | Purpose |
+|---|---|
+| `si5351_test.cpp` | VFO frequency for many tuning steps |
+| `dsp_test.cpp` | PTT, VOX, time limit, switching between receive and transmit, and AGC |
+| `firmware_test.cpp` | The complete firmware, operated with buttons and commands |
+| `simulator.cpp` | Simulates the pins, ADC, I2C chips and display |
+| `fake_sdk.h` | Replaces the headers of the Pico SDK |
+
+Each test runs with both DSP engines. The simulator also reports I2C or display
+access from interrupts, and DAC values out of range. When you use a new SDK
+function, add it to `fake_sdk.h` and `simulator.cpp`.
+
+The simulation does not check timing or sound quality.
+
+## Testing on a radio
+
+Connect a dummy load, and check:
 
 1. Tune through all bands and listen for the relays.
 2. Receive a known station in each mode, and check the frequency.

@@ -34,6 +34,8 @@
 
 #include "time_engine.h"
 
+#include <string.h>
+
 #include "hardware/pwm.h"
 
 #include "usdr.h"
@@ -96,6 +98,18 @@ __force_inline int32_t Clip(int32_t value, int32_t max) {
 }
 
 }  // namespace
+
+void TimeEngine::Clear() {
+  i_sample_ = kDacBias;
+  q_sample_ = kDacBias;
+  a_sample_ = kDacBias;
+  memset(i_raw_, 0, sizeof(i_raw_));
+  memset(q_raw_, 0, sizeof(q_raw_));
+  memset(i_filtered_, 0, sizeof(i_filtered_));
+  memset(q_filtered_, 0, sizeof(q_filtered_));
+  memset(a_raw_, 0, sizeof(a_raw_));
+  memset(a_filtered_, 0, sizeof(a_filtered_));
+}
 
 bool __not_in_flash("TimeEngine") TimeEngine::ExchangeTx(int32_t a) {
   a_sample_ = a;  // Store A sample for background processing

@@ -89,8 +89,12 @@ There are two ways to transmit:
 Audio comes from the microphone and line inputs, which are mixed. The trimmer on
 the CPU-IO board sets the microphone gain.
 
-Transmission works in USB, LSB and AM. **Do not transmit in CW**: this has not
-been implemented, and the resulting signal is undefined.
+Transmission works in USB, LSB and AM. In CW mode the radio does not transmit,
+because this has not been implemented.
+
+A transmission stops after 3 minutes, in case PTT or VOX gets stuck. To transmit
+again, first release PTT, let the audio drop below the VOX level, and switch off
+`pt` if you used it. The limit is `kTxTimeLimitS` in `inc/usdr.h`.
 
 ## Command shell
 
@@ -115,7 +119,8 @@ The shell reads ten characters per second, so pasted text appears slowly.
 | `pt` | Start transmitting, or stop when used again |
 
 > [!CAUTION]
-> `pt` keeps transmitting until you use it again, or restart the radio.
+> `pt` keeps transmitting until you use it again, or until the time limit of
+> 3 minutes. After that, use `pt` twice to transmit again.
 
 Anything else shows a list of the commands.
 
@@ -144,7 +149,7 @@ These also apply to the original C firmware.
 
 - **The time domain engine has no AGC.** The AGC menu only affects the FFT
   engine, which is the default.
-- **CW is incomplete.** Transmission is not implemented, and the display does
+- **CW is incomplete.** The radio does not transmit in CW, and the display does
   not correct for the 900 Hz tone: tune 900 Hz below a CW signal to hear it. The
   time domain engine does not support CW at all.
 - **Reception below 3 MHz is limited.** The VFO outputs do not keep their
