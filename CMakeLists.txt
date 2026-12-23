@@ -9,50 +9,53 @@ cmake_minimum_required(VERSION 3.13)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 
-# initalize pico_sdk from installed location
-# (note this can come from environment, CMake cache etc)
-set(PICO_SDK_PATH "C:/Program Files/Raspberry Pi/Pico SDK v1.5.1/pico-sdk")
-
 # Pull in Raspberry Pi Pico SDK (must be before project)
-include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+# The SDK location is taken from the PICO_SDK_PATH environment variable, or from
+#     cmake -DPICO_SDK_PATH=<path> ..
+# Without an installed SDK, use -DPICO_SDK_FETCH_FROM_GIT=1 to download it.
+include(pico_sdk_import.cmake)
 
 project(uSDR-Pico C CXX ASM)
 
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
 
+# Sources are in src/ (fonts in src/fonts/), headers in inc/
+#
 # Add executable. Default name is the project name, version 0.1
 # uSDR.c	main loop and initialisation of the software
 # lcd.c		LCD driver stuff; pay attention, X different HW implementations exist
 # si5351.c	The drivers for setting output frequency and phase in the SI5351 chip
 # dsp.c		The signal processing stuff, either timedomain or frequency domain
+#		(it #includes dsp_tim.c or dsp_fft.c, so do not add those to the list below)
 # fix_fft.c	The FFT transformations in fixed point format
 # hmi.c		All user interaction, controlling freq, modulation, levels, etc
 # monitor.c	A tty shell on a serial interface
 # relay.c	Switching for the band filter and attenuator relays
 # font?.c	Graphical character fonts
 add_executable(uSDR-Pico 
-	uSDR.c 
-	lcd.c 
-	si5351.c 
-	dsp.c 
-	fix_fft.c 
-	hmi.c 
-	monitor.c 
-	relay.c
-	font7spp.c
-	font8.c
-	font16.c
-	font20.c
-	font24.c
-	fontub.c
-	fontubb.c
-	fontAR.c
-	fontGR.c
-	fontSYM32.c
-	fontSYM16.c
+	src/uSDR.c
+	src/lcd.c
+	src/si5351.c
+	src/dsp.c
+	src/fix_fft.c
+	src/hmi.c
+	src/monitor.c
+	src/relay.c
+	src/fonts/font7spp.c
+	src/fonts/font8.c
+	src/fonts/font16.c
+	src/fonts/font20.c
+	src/fonts/font24.c
+	src/fonts/fontub.c
+	src/fonts/fontubb.c
+	src/fonts/fontAR.c
+	src/fonts/fontGR.c
+	src/fonts/fontSYM32.c
+	src/fonts/fontSYM16.c
 )
 
+target_include_directories(uSDR-Pico PRIVATE inc)
 target_compile_options(uSDR-Pico PRIVATE -Wall)
 pico_set_program_name(uSDR-Pico "uSDR-Pico")
 pico_set_program_version(uSDR-Pico "4.0")

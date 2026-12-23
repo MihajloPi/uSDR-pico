@@ -1,48 +1,55 @@
 name: CMake
 
 on:
-  # Trigger the workflow on push or pull request,
-  # but only for the main branch
   push:
     branches:
       - main
   pull_request:
     branches:
       - main
+  # Allows starting a build by hand from the Actions tab
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
-  # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)
   BUILD_TYPE: Release
-  PICO_SDK_FETCH_FROM_GIT: 1
+  # Pinned so that a new SDK release cannot break the build unexpectedly
+  PICO_SDK_VERSION: 2.3.1
 
 jobs:
   build-firmware:
-    # The CMake configure and build commands are platform agnostic and should work equally
-    # well on Windows or Mac.  You can convert this to a matrix build if you need
-    # cross-platform coverage.
-    # See: https://docs.github.com/en/free-pro-team@latest/actions/learn-github-actions/managing-complex-workflows#using-a-build-matrix
+    name: build-firmware
     runs-on: ubuntu-latest
-    name: build-frmware
 
     steps:
-    - uses: actions/checkout@v2
+    - name: Check out uSDR-pico
+      uses: actions/checkout@v7
 
-    - name: Install libs
-      # Some projects don't allow in-source building, so create a separate build directory
-      # We'll use this as our working directory for all subsequent commands
-      run: sudo apt-get install -y gcc-arm-none-eabi
+    - name: Install ARM toolchain
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y cmake build-essential gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
 
-    - name: Create Build Environment
-      shell: bash
-      run: cmake -E make_directory ${{runner.workspace}}/build
+    - name: Get Pico SDK
+      # TinyUSB is the only SDK submodule needed (stdio over USB)
+      run: |
+        git clone --depth 1 --branch "$PICO_SDK_VERSION" https://github.com/raspberrypi/pico-sdk.git "$RUNNER_TEMP/pico-sdk"
+        git -C "$RUNNER_TEMP/pico-sdk" submodule update --init --depth 1 lib/tinyusb
+        echo "PICO_SDK_PATH=$RUNNER_TEMP/pico-sdk" >> "$GITHUB_ENV"
 
     - name: Configure CMake
-      shell: bash
-      working-directory: ${{runner.workspace}}/build
-      run: cmake $GITHUB_WORKSPACE
+      run: cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE
 
     - name: Build firmware
-      working-directory: ${{runner.workspace}}/build
-      shell: bash
-      run: cmake --build .
+      run: cmake --build build --parallel
 
+    - name: Upload firmware
+      uses: actions/upload-artifact@v7
+      with:
+        name: uSDR-Pico-firmware
+        path: |
+          build/uSDR-Pico.uf2
+          build/uSDR-Pico.elf
+        if-no-files-found: error

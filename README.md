@@ -25,8 +25,8 @@ This Git repository contains a Micro-SDR implementation, based on a RP2040 Pi Pi
 The project is highly experimental, foremost intended to investigate how the Pico HW and SDK work with an application like this. Also, it is a platform to experiment with digital signal processing techniques. The repository contains the code for an experimental implementation of the control and signal processing for a Quadrature Sampling Detector (QSD) and - Exciter (QSE) based transceiver. 
 For completeness, the repository contains the electronic design of some modules that cover the mixing, filtering and RF amplification, as I have implemented in my prototype. See the *doc* subdirectory for full documentation.   
 
-The ZIP files contain a consistent package, but the latest code with all the bug fixes and some new features is contained in the files in the main directory.  
-Starting with the V3.00 package **uSDR-pico** contains *two signal processing engines*, selectable with a compile switch in uSDR.h. The first engine is the  time domain processor, more or less as in V2.00, and the second engine is a new FFT-based frequency domain processor.  
+The ZIP files contain a consistent package, but the latest code with all the bug fixes and some new features is contained in the *src* and *inc* directories.  
+Starting with the V3.00 package **uSDR-pico** contains *two signal processing engines*, selectable with a compile switch in inc/uSDR.h. The first engine is the  time domain processor, more or less as in V2.00, and the second engine is a new FFT-based frequency domain processor.  
 For a more detailed description of the software and the hardware, again refer to the elaborate documentation.  
 
 The processor platform is a Pi Pico module, with an RP2040 device. This processor has dual cores running at 125MHz each, and a very configurable I/O which eases the HW design enormously. The platform can be overclocked, but some functions seem to become unstable when pushed too far. It is one of the topics for further investigation, although performance-wise not neccessary at the moment.
@@ -94,19 +94,30 @@ In Ubuntu the windows C:\ is available under **/mnt/c**
 Likewise, the Documents folder: **/mnt/c/Users/<user>/Documents**  
 Use "explorer.exe ." to open a windows explorer in the current directory  
   
+## Project structure  
+| Folder | Contents |
+|---|---|
+| *src* | C source files |
+| *src/fonts* | Character fonts for the LCD |
+| *inc* | Header files, including the build options in *uSDR.h* |
+| *doc* | Documentation |
+| *package* | Archived software and PCB packages |
+
+Every push to the main branch is also built by GitHub Actions; the resulting firmware can be downloaded from the workflow run in the Actions tab.  
+
 ## Building uSDR-pico:    
 In ubuntu, git clone the uSDR-pico files: "cd ~~/pico; git clone https://github.com/ArjanteMarvelde/uSDR-pico".  
 Create the build folder: "mkdir ~~/pico/uSDR-pico/build".  
-Edit **~/pico/uSDR-pico/CMakeLists.txt** to have the correct environment parameter *PICO_SDK_PATH*, but it should also take it from the environment setting. In line with above installation this will be "~/pico/pico-sdk".  
+The SDK location is taken from the *PICO_SDK_PATH* environment variable, which in line with above installation is "~/pico/pico-sdk". There is no need to edit **CMakeLists.txt** for this.  
 Now create the build environment, "cd ~/pico/uSDR-pico/build; cmake ..".  
 *Note* that every time you change something in **CMakeLists.txt** (like adding another source file to the build) you will have to clean the build folder and execute cmake once more: "cd ~/pico/uSDR-pico/build; rm -rf *; cmake ..".   
 
-Now you have initialized the build environment and by executing **make** in the **build** folder, all SDK libraries and finally the Pi Pico loadable file **uSDR.uf2** will be created.  
+Now you have initialized the build environment and by executing **make** in the **build** folder, all SDK libraries and finally the Pi Pico loadable file **uSDR-Pico.uf2** will be created.  
 *Note that when environment errors are encountered, it may help to empty the build folder and re-issue the cmake command.*   
-Rebooting the Pico while the bootsel button is pressed will open a Windows Explorer window with the Pico shown as a Mass Storage Device (e.g. drive E:). Moving **uSDR.uf2** from the build to the Pico drive is as easy as dragging and dropping this file in windows explorer.  
+Rebooting the Pico while the bootsel button is pressed will open a Windows Explorer window with the Pico shown as a Mass Storage Device (e.g. drive E:). Moving **uSDR-Pico.uf2** from the build to the Pico drive is as easy as dragging and dropping this file in windows explorer.  
   
 ## Releases  
-Stable packages are archived in zip files. The source files in the root folder are newest and could be used to replace files from the zip archive. There are pre-built UF2 files for three display types, which could be tried. However, there are too many differnt types and addresses, so it is better to build a fresh one for your own implementation.   
+Stable packages are archived in zip files. The source files in the *src* and *inc* folders are newest and could be used to replace files from the zip archive. There are pre-built UF2 files for three display types, which could be tried. However, there are too many differnt types and addresses, so it is better to build a fresh one for your own implementation.   
 The PCB files have been made with Eagle 5.11, and can be modified or otherwise re-used when needed. The CAM files for each board are packaged in separate zips, these can be used as-is to order PCBs.  
 
 # Background
