@@ -35,15 +35,16 @@
  ******************************************************************************
  */
 
-/* Includes ------------------------------------------------------------------*/
 #include "fonts.h"
+
+namespace usdr {
+namespace {
 //
 //  Font data for Courier New 12pt
 //
 
 // clang-format off
-const unsigned char kFont16Table[] =
-{
+constexpr uint8_t kFont16Table[] = {
   // @0 ' ' (11 pixels wide)
   0x00, 0x00, //
   0x00, 0x00, //
@@ -1756,13 +1757,12 @@ const unsigned char kFont16Table[] =
 };
 // clang-format on
 
+}  // namespace
+
 // Characters ' ' to '~'
-Font font16 = {
-    .table = kFont16Table,
-    .width = 11,
-    .height = 16,
-    .first = 0x20,
-    .last = 0x7E,
-};
+const Font kFont16 = {/*table=*/kFont16Table, /*width=*/11, /*height=*/16,
+                      /*first=*/0x20, /*last=*/0x7E};
+
+}  // namespace usdr
 
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

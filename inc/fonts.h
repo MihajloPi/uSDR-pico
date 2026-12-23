@@ -34,34 +34,36 @@
  *
  ******************************************************************************
  */
-
-/* Define to prevent recursive inclusion -------------------------------------*/
 #ifndef USDR_PICO_FONTS_H_
 #define USDR_PICO_FONTS_H_
-#include "pico/stdlib.h"
 
-#define FON_MAXPIX 32 * 50
+#include <stdint.h>
 
-// ASCII
-typedef struct {
+namespace usdr {
+
+struct Font {
   const uint8_t* table;
   uint8_t width;   // Width Pixels
   uint8_t height;  // Height Pixels
   char first;      // First Character
   char last;       // Last Character
-} Font;
+};
 
-extern Font font8;       // Courier 5x8
-extern Font font16;      // Courier 12x16
-extern Font font20;      // Courier 14x20
-extern Font font24;      // Courier 17x24
-extern Font font7spp;    // 7 Segments plus
-extern Font font_ub;     // Ubuntu 24x32
-extern Font font_ubb;    // Ubuntu bold 24x32
-extern Font font_ar;     // Arial Round 16x24
-extern Font font_gr;     // Grotesk 16x32
-extern Font font_sym16;  // Various symbols 16x16
-extern Font font_sym32;  // Various symbols 32x32
+inline constexpr int kMaxFontPixels = 32 * 50;
+
+extern const Font kFont8;      // Courier 5x8
+extern const Font kFont16;     // Courier 12x16
+extern const Font kFont20;     // Courier 14x20
+extern const Font kFont24;     // Courier 17x24
+extern const Font kFont7Spp;   // 7 Segments plus
+extern const Font kFontUb;     // Ubuntu 24x32
+extern const Font kFontUbb;    // Ubuntu bold 24x32
+extern const Font kFontAr;     // Arial Round 16x24
+extern const Font kFontGr;     // Grotesk 16x32
+extern const Font kFontSym16;  // Various symbols 16x16
+extern const Font kFontSym32;  // Various symbols 32x32
+
+}  // namespace usdr
 
 #endif  // USDR_PICO_FONTS_H_
 

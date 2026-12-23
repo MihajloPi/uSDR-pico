@@ -35,13 +35,14 @@
  ******************************************************************************
  */
 
-/* Includes ------------------------------------------------------------------*/
 #include "fonts.h"
+
+namespace usdr {
+namespace {
 
 // Character bitmaps for Courier New 15pt
 // clang-format off
-const uint8_t kFont20Table[] =
-{
+constexpr uint8_t kFont20Table[] = {
   // @0 ' ' (14 pixels wide)
   0x00, 0x00, //
   0x00, 0x00, //
@@ -2134,13 +2135,12 @@ const uint8_t kFont20Table[] =
 };
 // clang-format on
 
+}  // namespace
+
 // Characters ' ' to '~'
-Font font20 = {
-    .table = kFont20Table,
-    .width = 14,
-    .height = 20,
-    .first = 0x20,
-    .last = 0x7E,
-};
+const Font kFont20 = {/*table=*/kFont20Table, /*width=*/14, /*height=*/20,
+                      /*first=*/0x20, /*last=*/0x7E};
+
+}  // namespace usdr
 
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

@@ -1,68 +1,136 @@
-#ifndef USDR_PICO_DSP_H_
-#define USDR_PICO_DSP_H_
 /*
  * dsp.h
  *
  * Created: Mar 2021
  * Author: Arjan te Marvelde
  *
- * See dsp.c for more information
+ * See dsp.cpp for more information
  *
- * HERE THE SELECTION BETWEEN TIME OR FREQUENCY DOMAIN PROCESSING IS MADE
- * DO THIS BY SETTING THE #define DSP_FFT TO 0 OR TO 1 RESPECTIVELY
- *
+ * The selection between time or frequency domain processing is made with
+ * kUseFftEngine in usdr.h
  */
+#ifndef USDR_PICO_DSP_H_
+#define USDR_PICO_DSP_H_
 
-#include <stdbool.h>
 #include <stdint.h>
+#include <type_traits>
 
+#include "pico/sem.h"
+#include "pico/time.h"
+
+#include "dsp_common.h"
+#include "fft_engine.h"
+#include "time_engine.h"
 #include "usdr.h"
 
+namespace usdr {
+
+enum class VoxLevel { kOff, kLow, kMedium, kHigh };
+
+enum class AgcSpeed { kNone, kSlow, kFast };
+
 /*
- * Callback timeout is TIM_US, value in usec
- * The carrier offset is !=0 only in FFT case.
+ * Runs the signal processing on core 1.
+ * There can be only one instance, as it owns the ADC, the DACs and core 1.
  */
+class Dsp {
+ public:
+  using Engine = std::conditional_t<kUseFftEngine, FftEngine, TimeEngine>;
 
-#if DSP_FFT == 1
+  // Offset of the VFO with respect to the tuned frequency
+  static constexpr int kFcOffset = Engine::kFcOffset;
 
-#define TIM_US    64
-#define S_RATE    15625  // 1e6/TIM_US
-#define FC_OFFSET 3906   // RX carrier in bin FFT_SIZE/4 ==> S_RATE/4
+  Dsp() = default;
+  Dsp(const Dsp&) = delete;
+  Dsp& operator=(const Dsp&) = delete;
 
-#else
+  // Starts processing on core 1
+  void Init();
 
-#define TIM_US    64
-#define S_RATE    15625  // 1e6/TIM_US
-#define FC_OFFSET 0      // Must be 0 for time-domain DSP
+  void SetMode(Mode mode) { mode_ = mode; }
+  void SetVox(VoxLevel level);
+  void SetAgc(AgcSpeed speed);
 
-#endif
+  // Transmission starts when PTT or VOX is active
+  void SetPtt(bool active) { ptt_active_ = active; }
 
-/** DSP module interface **/
+  // Overrides the transmit state, until the next block is processed
+  void ForceTx(bool enable) { tx_enabled_ = enable; }
+  bool tx_enabled() const { return tx_enabled_; }
 
-extern volatile uint32_t dsp_rssi, dsp_vox;  // Fixed point UQ16.16
-#define GET_RSSI_LEVEL (uint16_t)(dsp_rssi >> 16)
-#define GET_DSP_VOX    (uint16_t)(dsp_vox >> 16)
-int GetSval(void);
+  // Returns S value 1-9, or 91-94 for S9 +10dB to S9 +40dB
+  int GetSMeter() const;
 
-extern volatile bool tx_enabled;  // Determined by (vox_active || ptt_active)
+  // Diagnostics
+  void PrintOverruns() const;
+  void PrintLevels() const;
 
-#define VOX_OFF    0
-#define VOX_LOW    1
-#define VOX_MEDIUM 2
-#define VOX_HIGH   3
-void DspSetVox(int vox);
+ private:
+  static constexpr int kNumChannels = 3;
+  // Nr of samples for integration, maximum is about 10
+  static constexpr int kAdcSamples = 6;
+  // Bias shift size for the moving average; length is 2^kBiasShift
+  static constexpr int kBiasShift = 8;
+  static constexpr int kBiasLength = 1 << kBiasShift;
 
-#define MODE_USB 0
-#define MODE_LSB 1
-#define MODE_AM  2
-#define MODE_CW  3
-void DspSetMode(int mode);
+  static void Core1Main();
+  static void OnDmaComplete();
+  static bool OnTimer(repeating_timer_t* timer);
 
-#define AGC_NONE 0
-#define AGC_SLOW 1
-#define AGC_FAST 2
-void DspSetAgc(int agc);
+  void Run();
+  void InitDac();
+  void InitAdc();
+  void StartAdc();
+  void ProcessSample();
+  void UpdateBias();
+  void UpdateVox();
 
-void DspInit();
+  uint16_t rssi_level() const { return rssi_ >> 16; }
+  uint16_t audio_level() const { return audio_level_ >> 16; }
+
+  static Dsp* instance_;  // For interrupt handlers without parameters
+  // Static, so the large buffers are not part of the initialized data in flash
+  static Engine engine_;
+
+  semaphore_t block_ready_ = {};  // Triggers the processing loop
+  repeating_timer_t timer_ = {};
+
+  volatile Mode mode_ = Mode::kUsb;
+  volatile bool ptt_active_ = false;
+  volatile bool tx_enabled_ = false;  // TX branch active
+
+  // Set by SetAgc(), but not used yet. See dsp.cpp
+  volatile uint16_t agc_attack_ = 32766;
+  volatile uint16_t agc_decay_ = 32766;
+
+  volatile uint16_t vox_count_ = 0;  // Linger time in # of blocks
+  volatile uint16_t vox_level_ = 0;  // Threshold, 0 when VOX is disabled
+  // Is set when audio energy > vox level (and not OFF)
+  volatile bool vox_active_ = false;
+
+  // Signal levels for IF and Audio ADC channels (fixed point 16.16)
+  volatile uint32_t rssi_ = 0;
+  volatile uint32_t audio_level_ = 0;
+  // Factor as level adjustment (IF, RX audio, TX audio)
+  volatile uint16_t if_agc_ = 1;
+  volatile uint16_t rx_agc_ = 1;
+  volatile uint16_t tx_agc_ = 1;
+
+  // Overrun counters (could be underrun too), negative when timeout is too
+  // early
+  volatile int32_t block_overrun_ = 0;
+  volatile int adc_overrun_ = 0;
+
+  // ADC sample buffers, filled by DMA (one per channel)
+  volatile uint16_t adc_samples_[kAdcSamples][kNumChannels] = {};
+  // ADC dynamic bias (DC) level: running average of kBiasLength samples
+  uint16_t bias_history_[kBiasLength][kNumChannels] = {};
+  uint32_t bias_sum_[kNumChannels] = {
+      kAdcBias * kBiasLength, kAdcBias * kBiasLength, kAdcBias * kBiasLength};
+  volatile uint16_t bias_[kNumChannels] = {kAdcBias, kAdcBias, kAdcBias};
+  int bias_index_ = 0;
+};
+
+}  // namespace usdr
 
 #endif  // USDR_PICO_DSP_H_

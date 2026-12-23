@@ -26,7 +26,7 @@ The project is highly experimental, foremost intended to investigate how the Pic
 For completeness, the repository contains the electronic design of some modules that cover the mixing, filtering and RF amplification, as I have implemented in my prototype. See the *doc* subdirectory for full documentation.   
 
 The ZIP files contain a consistent package, but the latest code with all the bug fixes and some new features is contained in the *src* and *inc* directories.  
-Starting with the V3.00 package **uSDR-pico** contains *two signal processing engines*, selectable with a compile switch in inc/usdr.h. The first engine is the  time domain processor, more or less as in V2.00, and the second engine is a new FFT-based frequency domain processor.  
+Starting with the V3.00 package **uSDR-pico** contains *two signal processing engines*, selectable with *kUseFftEngine* in inc/usdr.h. The first engine is the  time domain processor, more or less as in V2.00, and the second engine is a new FFT-based frequency domain processor.  
 For a more detailed description of the software and the hardware, again refer to the elaborate documentation.  
 
 The processor platform is a Pi Pico module, with an RP2040 device. This processor has dual cores running at 125MHz each, and a very configurable I/O which eases the HW design enormously. The platform can be overclocked, but some functions seem to become unstable when pushed too far. It is one of the topics for further investigation, although performance-wise not neccessary at the moment.
@@ -97,7 +97,7 @@ Use "explorer.exe ." to open a windows explorer in the current directory
 ## Project structure  
 | Folder | Contents |
 |---|---|
-| *src* | C source files |
+| *src* | C++ source files |
 | *src/fonts* | Character fonts for the LCD |
 | *inc* | Header files, including the build options in *usdr.h* |
 | *doc* | Documentation |

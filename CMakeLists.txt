@@ -23,37 +23,47 @@ pico_sdk_init()
 # Sources are in src/ (fonts in src/fonts/), headers in inc/
 #
 # Add executable. Default name is the project name, version 0.1
-# usdr.c	main loop and initialisation of the software
-# lcd.c		LCD driver stuff; pay attention, X different HW implementations exist
-# si5351.c	The drivers for setting output frequency and phase in the SI5351 chip
-# dsp.c		The signal processing stuff, either timedomain or frequency domain
-#		(it #includes dsp_tim.inc or dsp_fft.inc, so do not add those to the list below)
-# fix_fft.c	The FFT transformations in fixed point format
-# hmi.c		All user interaction, controlling freq, modulation, levels, etc
-# monitor.c	A tty shell on a serial interface
-# relay.c	Switching for the band filter and attenuator relays
-# font*.c	Graphical character fonts
+# main.cpp	main loop and initialisation of the software
+# lcd.cpp	LCD driver for the ILI9341 controller
+# si5351.cpp	The drivers for setting output frequency and phase in the SI5351 chip
+# i2c_device.cpp	Transfers on the I2C bus, used by the SI5351 and relay drivers
+# dsp.cpp	Sampling, level detection and control of the signal processing
+# fft_engine.cpp	Signal processing in the frequency domain
+# time_engine.cpp	Signal processing in the time domain (select in inc/usdr.h)
+# fix_fft.cpp	The FFT transformations in fixed point format
+# hmi.cpp	All user interaction, controlling freq, modulation, levels, etc
+# monitor.cpp	A tty shell on a serial interface
+# relay.cpp	Switching for the band filter and attenuator relays
+# font*.cpp	Graphical character fonts
 add_executable(uSDR-Pico 
-	src/usdr.c
-	src/lcd.c
-	src/si5351.c
-	src/dsp.c
-	src/fix_fft.c
-	src/hmi.c
-	src/monitor.c
-	src/relay.c
-	src/fonts/font7spp.c
-	src/fonts/font8.c
-	src/fonts/font16.c
-	src/fonts/font20.c
-	src/fonts/font24.c
-	src/fonts/font_ub.c
-	src/fonts/font_ubb.c
-	src/fonts/font_ar.c
-	src/fonts/font_gr.c
-	src/fonts/font_sym32.c
-	src/fonts/font_sym16.c
+	src/main.cpp
+	src/lcd.cpp
+	src/si5351.cpp
+	src/dsp.cpp
+	src/fft_engine.cpp
+	src/time_engine.cpp
+	src/i2c_device.cpp
+	src/fix_fft.cpp
+	src/hmi.cpp
+	src/monitor.cpp
+	src/relay.cpp
+	src/fonts/font7spp.cpp
+	src/fonts/font8.cpp
+	src/fonts/font16.cpp
+	src/fonts/font20.cpp
+	src/fonts/font24.cpp
+	src/fonts/font_ub.cpp
+	src/fonts/font_ubb.cpp
+	src/fonts/font_ar.cpp
+	src/fonts/font_gr.cpp
+	src/fonts/font_sym32.cpp
+	src/fonts/font_sym16.cpp
 )
+
+# Keep the compiler from replacing the delay line loops, which run every 64us, by
+# calls to memmove() in slow flash memory
+set_source_files_properties(src/time_engine.cpp PROPERTIES
+	COMPILE_OPTIONS "-fno-tree-loop-distribute-patterns")
 
 target_include_directories(uSDR-Pico PRIVATE inc)
 target_compile_options(uSDR-Pico PRIVATE -Wall)

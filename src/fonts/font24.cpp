@@ -35,12 +35,13 @@
  ******************************************************************************
  */
 
-/* Includes ------------------------------------------------------------------*/
 #include "fonts.h"
 
+namespace usdr {
+namespace {
+
 // clang-format off
-const uint8_t kFont24Table [] =
-{
+constexpr uint8_t kFont24Table[] = {
   // @0 ' ' (17 pixels wide)
   0x00, 0x00, 0x00, //
   0x00, 0x00, 0x00, //
@@ -2513,13 +2514,12 @@ const uint8_t kFont24Table [] =
 };
 // clang-format on
 
+}  // namespace
+
 // Characters ' ' to '~'
-Font font24 = {
-    .table = kFont24Table,
-    .width = 17,
-    .height = 24,
-    .first = 0x20,
-    .last = 0x7E,
-};
+const Font kFont24 = {/*table=*/kFont24Table, /*width=*/17, /*height=*/24,
+                      /*first=*/0x20, /*last=*/0x7E};
+
+}  // namespace usdr
 
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

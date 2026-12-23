@@ -1,4 +1,4 @@
-/* fix_fft.c - Fixed-point in-place DIT Fast Fourier Transform  */
+/* fix_fft.cpp - Fixed-point in-place DIT Fast Fourier Transform  */
 /*
   All data are fixed-point uint16_t integers, in which -32768
   to +32768 represent -1.0 to +1.0 respectively. Integer
@@ -38,12 +38,14 @@
 
 #include "fix_fft.h"
 
-#include "pico/multicore.h"
-#include "pico/platform.h"
-#include "pico/stdlib.h"
+#include "pico.h"
+
+namespace usdr {
+namespace {
 
 /** Fixed point Sine lookup table, [-1, 1] == [-32768, 32767] **/
-int16_t sine[3 * FFT_SIZE / 4] = {
+// The tables and functions are placed in RAM for speed
+const int16_t __not_in_flash("FixFftTable") kSine[3 * kFftSize / 4] = {
     0,      201,    402,    603,    804,    1005,   1206,   1406,   1607,
     1808,   2009,   2209,   2410,   2610,   2811,   3011,   3211,   3411,
     3611,   3811,   4011,   4210,   4409,   4608,   4807,   5006,   5205,
@@ -131,7 +133,7 @@ int16_t sine[3 * FFT_SIZE / 4] = {
     -32678, -32692, -32705, -32717, -32727, -32736, -32744, -32751, -32757,
     -32761, -32764, -32766};
 
-static int16_t bitrev[FFT_SIZE] = {
+const int16_t __not_in_flash("FixFftTable") kBitReverse[kFftSize] = {
     0x000, 0x200, 0x100, 0x300, 0x080, 0x280, 0x180, 0x380, 0x040, 0x240, 0x140,
     0x340, 0x0c0, 0x2c0, 0x1c0, 0x3c0, 0x020, 0x220, 0x120, 0x320, 0x0a0, 0x2a0,
     0x1a0, 0x3a0, 0x060, 0x260, 0x160, 0x360, 0x0e0, 0x2e0, 0x1e0, 0x3e0, 0x010,
@@ -232,7 +234,7 @@ static int16_t bitrev[FFT_SIZE] = {
  * Assume Q(0,15) notation, 1 sign, 0 int, 15 frac bits
  */
 // Fixed-point mpy and scaling
-int16_t __not_in_flash_func(FixMpy)(int16_t a, int16_t b) {
+__force_inline int16_t FixMpy(int16_t a, int16_t b) {
   int32_t c;
 
   c = (int32_t)a * (int32_t)b;  // multiply
@@ -241,7 +243,9 @@ int16_t __not_in_flash_func(FixMpy)(int16_t a, int16_t b) {
   return (int16_t)c;            // Return scaled product
 }
 
-/** FIX_FFT() **/
+}  // namespace
+
+/** FixFft() **/
 /*
  * fr[]     i samples [1024]
  * fi[]     q samples [1024]
@@ -250,133 +254,70 @@ int16_t __not_in_flash_func(FixMpy)(int16_t a, int16_t b) {
  * (fxtbook.pdf 21.7)
  */
 int __not_in_flash_func(FixFft)(int16_t* fr, int16_t* fi, bool inverse) {
-  uint16_t i, j, m, k, step, scale;
-  bool shift;
-  int16_t qr, qi, tr, ti, wr, wi;
-  int16_t* bp;
-
   /* Decimation in time: re-order samples */
-  bp = &bitrev[0];
-  for (i = 0; i < FFT_SIZE; i++) {
-    if (*bp > i) {
-      tr = fr[i];
-      fr[i] = fr[*bp];
-      fr[*bp] = tr;
-      ti = fi[i];
-      fi[i] = fi[*bp];
-      fi[*bp] = ti;
+  for (int i = 0; i < kFftSize; ++i) {
+    const int j = kBitReverse[i];
+    if (j > i) {
+      const int16_t real = fr[i];
+      fr[i] = fr[j];
+      fr[j] = real;
+      const int16_t imaginary = fi[i];
+      fi[i] = fi[j];
+      fi[j] = imaginary;
     }
-    bp++;
   }
 
-  scale = 0;
-  step = 1;  // Counting up: 1, 2, 4, 8, ...
+  int scale = 0;
+  int step = 1;  // Counting up: 1, 2, 4, 8, ...
   /* FFT Stages */
-  for (k = FFT_ORDER; k > 0; k--) {  // #cycles: FFT_ORDER
+  for (int k = kFftOrder; k > 0; --k) {  // #cycles: kFftOrder
     /* Scaling
      * Variable scaling, depends on current data
      * --> it seems quite CPU intensive to go through complete array
-     *     FFT_ORDER times, could this be optimized?
+     *     kFftOrder times, could this be optimized?
      * If always scaling:
-     * --> the main loop has log_2(FFT_SIZE) cycles,
-     *     resulting in an overall factor of 1/FFT_SIZE,
+     * --> the main loop has log_2(kFftSize) cycles,
+     *     resulting in an overall factor of 1/kFftSize,
      *     distributed over cycles to maximize accuracy.
      */
-    shift = false;                    // No shift, unless...
-    for (i = 0; i < FFT_SIZE; ++i) {  // Range test all samples
+    bool shift = false;                   // No shift, unless...
+    for (int i = 0; i < kFftSize; ++i) {  // Range test all samples
       if ((fr[i] > 0x3fff) || (fr[i] < -0x4000) || (fi[i] > 0x3fff) ||
           (fi[i] < -0x4000)) {
         shift = true;
-        scale++;
+        ++scale;
         break;  // Bail out at first detect
       }
     }
 
     /* Inner loops resolving the butterflies for each stage*/
-    for (m = 0; m < step; m++) {  // #cycles: step
-      // Determine wiggle factors
-      j = m << (k - 1);                   // 0 <= j < FFT_SIZE/2
-      wr = sine[j + FFT_SIZE / 4];        // Real part, i.e. Cosine
-      wi = inverse ? sine[j] : -sine[j];  // Imaginary part
-
+    for (int m = 0; m < step; ++m) {  // #cycles: step
+      // Determine twiddle factors
+      const int angle = m << (k - 1);            // 0 <= angle < kFftSize/2
+      int16_t wr = kSine[angle + kFftSize / 4];  // Real part, i.e. Cosine
+      int16_t wi = inverse ? kSine[angle] : -kSine[angle];  // Imaginary part
       if (shift) {
-        wr = wr / 2;
+        wr = wr / 2;  // Scale factors by 1/2
         wi = wi / 2;
-      }  // Scale factors by 1/2
+      }
 
-      for (i = m; i < FFT_SIZE; i += (step * 2)) {   // #cycles: FFT_SIZE/step
-        j = i + step;                                // re-assign j !
-        tr = FixMpy(wr, fr[j]) - FixMpy(wi, fi[j]);  // Complex multiply
-        ti = FixMpy(wr, fi[j]) + FixMpy(wi, fr[j]);
-        qr = shift ? fr[i] / 2 : fr[i];
-        qi = shift ? fi[i] / 2 : fi[i];
+      for (int i = m; i < kFftSize; i += step * 2) {  // #cycles: kFftSize/step
+        const int j = i + step;
+        // Complex multiply
+        const int16_t tr = FixMpy(wr, fr[j]) - FixMpy(wi, fi[j]);
+        const int16_t ti = FixMpy(wr, fi[j]) + FixMpy(wi, fr[j]);
+        const int16_t qr = shift ? fr[i] / 2 : fr[i];
+        const int16_t qi = shift ? fi[i] / 2 : fi[i];
         fr[i] = qr + tr;
         fi[i] = qi + ti;
         fr[j] = qr - tr;
         fi[j] = qi - ti;
-      }  // #total: FFT_ORDER * step * FFT_SIZE/step
+      }  // #total: kFftOrder * step * kFftSize/step
     }
 
-    step = step << 1;
+    step *= 2;
   }
   return scale;
 }
 
-#ifdef BLAH
-// int16_t contains signed fixed point representation Q(2,14)
-// 1 sign bit, 1 int bit and 14 frac bits
-// precomputed value K represents 0.5
-#define Q 14
-#define K (1 << (Q - 1))
-
-// a + b
-int16_t QAdd(int16_t a, int16_t b) {
-  int32_t tmp;
-
-  tmp = (int32_t)a + (int32_t)b;
-
-  if (tmp > 0x7FFF) {  // Clip result
-    tmp = 0x7FFF;
-  } else if (tmp < -0x8000) {
-    tmp = -0x8000;
-  }
-
-  return (int16_t)tmp;
-}
-
-// a - b
-int16_t QSub(int16_t a, int16_t b) { return a - b; }
-
-// a * b
-int16_t QMul(int16_t a, int16_t b) {
-  int32_t tmp;
-
-  tmp = (int32_t)a * (int32_t)b;
-  tmp += K;        // Rounding; mid values are rounded up
-  tmp = tmp >> Q;  // Correct by dividing by base
-
-  if (tmp > 0x7FFF) {  // Clip result
-    tmp = 0x7FFF;
-  } else if (tmp < -0x8000) {
-    tmp = -0x8000;
-  }
-
-  return (int16_t)tmp;
-}
-
-// a / b
-int16_t QDiv(int16_t a, int16_t b) {
-  int32_t tmp;
-
-  tmp = (int32_t)a << Q;  // Pre multiply with base
-
-  // Rounding; mid values are rounded up
-  if ((tmp >= 0 && b >= 0) || (tmp < 0 && b < 0)) {
-    tmp += (b >> 2);
-  } else {  // or down...
-    tmp -= (b >> 2);
-  }
-
-  return (int16_t)(tmp / b);
-}
-#endif
+}  // namespace usdr

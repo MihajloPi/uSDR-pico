@@ -1,5 +1,3 @@
-#ifndef USDR_PICO_SI5351_H_
-#define USDR_PICO_SI5351_H_
 /*
  * si5351.h
  *
@@ -14,36 +12,69 @@
  * clk1 wrt clk0)
  * VFO 1 just allows to set frequency, phase is ignored
  *
- * Use the 'set' functions to change VFO settings.
- * Make regular calls to the 'evaluate' function to commit the changes (if any).
+ * Make regular calls to Evaluate() to change the frequency.
  * To get smooth tuning, a suggested interval is 0.1sec, e.g. from a timer loop
  *
- * See si5351.c for more information
- *
+ * See si5351.cpp for more information
  */
+#ifndef USDR_PICO_SI5351_H_
+#define USDR_PICO_SI5351_H_
 
-#include <stdbool.h>
 #include <stdint.h>
 
-// Phase definitions for SiSetPhase()
-#define PH000 0
-#define PH090 1
-#define PH180 2
-#define PH270 3
+#include "i2c_device.h"
 
-typedef struct {
-  uint32_t freq;  // type can hold up to 4GHz
-  uint8_t phase;  // in quarter waves (0, 1, 2, 3)
-  uint8_t ri;     // Ri (1 .. 128), but should be 1 for VFO 0
-  uint8_t msi;    // MSi parameter a (4, 6, 8 .. 126)
-  double msn;     // MSN (24.0 .. 35.9999)
-} Vfo;
+namespace usdr {
 
-int SiGetReg(uint8_t* buffer, uint8_t reg, uint8_t len);
-int SiGetVfo(int i, Vfo* v);
-void SiSetPhase(int i, uint8_t p);
-void SiEnable(int i, bool en);
-void SiInit(void);
-int SiEvaluate(int i, uint32_t freq);
+// Phase of clk1 with respect to clk0, in quarter waves
+enum class Phase : uint8_t { k0Deg, k90Deg, k180Deg, k270Deg };
+
+struct Vfo {
+  uint32_t freq = 0;           // type can hold up to 4GHz
+  Phase phase = Phase::k0Deg;  // only used for VFO 0
+  uint8_t ri = 0;              // Ri (1 .. 128), but should be 1 for VFO 0
+  uint8_t msi = 0;             // MSi parameter a (4, 6, 8 .. 126)
+  double msn = 0;              // MSN (24.0 .. 35.9999)
+};
+
+class Si5351 {
+ public:
+  static constexpr int kNumVfos = 2;
+
+  explicit Si5351(i2c_inst_t* bus);
+  Si5351(const Si5351&) = delete;
+  Si5351& operator=(const Si5351&) = delete;
+
+  void Init();
+
+  // Switches the outputs of a VFO on or off
+  void Enable(int index, bool enable);
+
+  // Sets the phase of VFO 0
+  void SetPhase(Phase phase) { vfo_[0].phase = phase; }
+
+  // Tunes a VFO if the frequency differs from the current setting.
+  // Returns true when the frequency was changed.
+  bool Evaluate(int index, uint32_t freq);
+
+  // Reads chip registers, from first to first+length-1
+  void ReadRegisters(uint8_t* data, uint8_t first, uint8_t length) const;
+
+  // index must be valid
+  const Vfo& vfo(int index) const { return vfo_[index]; }
+
+  static constexpr bool IsValid(int index) {
+    return (index >= 0) && (index < kNumVfos);
+  }
+
+ private:
+  void WriteMsn(int index);
+  void WriteMsi(int index);
+
+  I2cDevice device_;
+  Vfo vfo_[kNumVfos];  // 0: clk0 / clk1     1: clk2
+};
+
+}  // namespace usdr
 
 #endif  // USDR_PICO_SI5351_H_
