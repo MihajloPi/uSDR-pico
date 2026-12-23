@@ -60,7 +60,7 @@ automatically:
    setting is not changed.
 5. Press **Cancel** to return to tuning.
 
-| Menu | Options | At startup |
+| Menu | Options | First startup |
 |---|---|---|
 | Mode | USB, LSB, AM, CW | USB |
 | AGC | None, Slow, Fast | Slow |
@@ -75,7 +75,20 @@ automatically:
   0.1 seconds. When the signal fades, the gain takes a few seconds to recover in
   both cases. *None* holds the gain at its current value.
 
-Settings are not stored. The radio always starts with the values above.
+### Saved settings
+
+The radio remembers the frequency, mode, AGC and gain. It saves them 5 seconds
+after the last change, but not during a transmission. Changes just before
+switching off can therefore be lost.
+
+These are not restored:
+
+- **Vox** always starts at *None*, so the radio can't start to transmit by itself.
+- **AGC** starts at *Slow* if it was *None*, because the gain that was held is not
+  saved.
+
+Saving interrupts the reception for about a millisecond, and for about 50 ms once
+every 16 times. You may hear a click. New firmware normally keeps the settings.
 
 ## Transmitting
 
@@ -141,7 +154,8 @@ The radio changes the band filter again when you tune to another band.
 `or` shows whether the signal processing keeps up. `DSP overruns` and `ADCcnt`
 should stay about the same each time you use the command. If they keep growing,
 the processor is too slow for the work it is given. `DSP loop load` shows how
-much of the available time one block takes (FFT engine only).
+much of the available time one block takes (FFT engine only). The counters can
+change a little when the radio [saves the settings](#saved-settings).
 
 ## Known limitations
 

@@ -23,6 +23,7 @@
 #include "hardware/irq.h"
 #include "hardware/pwm.h"
 #include "hardware/structs/bus_ctrl.h"
+#include "pico/flash.h"
 #include "pico/multicore.h"
 
 namespace usdr {
@@ -392,6 +393,9 @@ void Dsp::Core1Main() { instance_->Run(); }
  * switched (64*512 us)
  */
 void __not_in_flash("Dsp") Dsp::Run() {
+  // Allows core 0 to stop this core while it writes to flash
+  flash_safe_execute_core_init();
+
   tx_enabled_ = false;
   vox_active_ = false;
 

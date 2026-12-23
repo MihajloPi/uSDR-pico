@@ -9,6 +9,7 @@
 #include "simulator.h"
 
 #include <deque>
+#include <string.h>
 #include <ucontext.h>
 
 #include "fake_sdk.h"
@@ -18,6 +19,7 @@ spi_inst_t fake_spi1;
 bus_ctrl_hw_t fake_bus_ctrl;
 adc_hw_t fake_adc;
 dma_hw_t fake_dma;
+uint8_t fake_flash[PICO_FLASH_SIZE_BYTES];
 
 namespace {
 
@@ -29,6 +31,7 @@ constexpr double kXtalFrequency = 25001414;  // The same as in si5351.cpp
 constexpr int kScreenWidth = 320;
 constexpr int kScreenHeight = 240;
 constexpr int kPinLcdData = 12;
+constexpr int kPinPttOut = 18;
 constexpr uint32_t kDmaControl = 0x00120027;  // The same as in dsp.cpp
 
 struct Core {
@@ -68,6 +71,12 @@ double rf_level = 0;
 double audio_level = 0;
 bool noise_enabled = true;
 uint32_t noise_state = 1;
+
+// Erased at the start, before main() and global objects
+const bool flash_ready = memset(fake_flash, 0xff, sizeof(fake_flash));
+bool flash_safe = false;
+bool core1_allows_flash = false;
+int num_erases = 0;
 
 std::deque<char> input;
 
@@ -250,6 +259,8 @@ double GetVfoFrequency() {
   return kXtalFrequency * GetRatio(26) / GetRatio(42) / r_divider;
 }
 
+int GetNumErases() { return num_erases; }
+
 const std::vector<uint16_t>& GetScreen() { return screen; }
 
 void Fail(const char* file, int line, const std::string& message) {
@@ -411,6 +422,43 @@ int getchar_timeout_us(uint32_t) {
 void reset_usb_boot(uint32_t, uint32_t) {}
 
 void multicore_launch_core1(void (*entry)()) { StartCore(cores[1], entry); }
+
+void flash_range_erase(uint32_t offset, size_t count) {
+  EXPECT(flash_safe);
+  EXPECT((offset % FLASH_SECTOR_SIZE == 0) && (count % FLASH_SECTOR_SIZE == 0));
+  EXPECT(offset + count <= sizeof(fake_flash));
+  memset(&fake_flash[offset], 0xff, count);
+  num_erases += count / FLASH_SECTOR_SIZE;
+}
+
+// This can only change bits from 1 to 0
+void flash_range_program(uint32_t offset, const uint8_t* data, size_t count) {
+  EXPECT(flash_safe);
+  EXPECT((offset % FLASH_PAGE_SIZE == 0) && (count % FLASH_PAGE_SIZE == 0));
+  EXPECT(offset + count <= sizeof(fake_flash));
+  for (size_t i = 0; i < count; ++i) {
+    fake_flash[offset + i] &= data[i];
+  }
+}
+
+bool flash_safe_execute_core_init() {
+  core1_allows_flash = (current == &cores[1]);
+  return true;
+}
+
+int flash_safe_execute(void (*function)(void*), void* param, uint32_t) {
+  CheckNotInInterrupt("Flash");
+  if (pins[kPinPttOut]) {
+    sim::Fail("firmware", 0, "Flash written during transmission");
+  }
+  if ((cores[1].entry != nullptr) && !core1_allows_flash) {
+    return PICO_ERROR_NOT_PERMITTED;
+  }
+  flash_safe = true;
+  function(param);
+  flash_safe = false;
+  return PICO_OK;
+}
 
 uint pwm_gpio_to_slice_num(uint pin) { return (pin >> 1) & 7; }
 void pwm_set_clkdiv_int_frac(uint, uint8_t, uint8_t) {}

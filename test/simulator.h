@@ -43,6 +43,8 @@ int GetPwm(int pin);
 uint8_t GetI2cRegister(int address, int reg);
 // Frequency of Si5351 output 0, calculated from its registers
 double GetVfoFrequency();
+// Nr of erased flash sectors
+int GetNumErases();
 // Pixels of the display, 320 x 240
 const std::vector<uint16_t>& GetScreen();
 

@@ -15,6 +15,7 @@
  * - relay.cpp, switching the band filter and attenuator relays
  * - lcd.cpp, contains all functions to put something on the LCD
  * - hmi.cpp, contains all functions that handle user inputs
+ * - settings_store.cpp, keeps the settings in flash
  * - monitor.cpp, a command shell on the serial interface
  */
 
@@ -29,6 +30,7 @@
 #include "lcd.h"
 #include "monitor.h"
 #include "relay.h"
+#include "settings_store.h"
 #include "si5351.h"
 #include "usdr.h"
 
@@ -39,7 +41,8 @@ usdr::Si5351 si5351(i2c0);
 usdr::Relay relay(i2c0);
 usdr::Lcd lcd(spi1);
 usdr::Dsp dsp;
-usdr::Hmi hmi(dsp, lcd, relay, si5351);
+usdr::SettingsStore settings_store;
+usdr::Hmi hmi(dsp, lcd, relay, si5351, settings_store);
 usdr::Monitor monitor(dsp, hmi, lcd, relay, si5351);
 
 repeating_timer_t led_timer;

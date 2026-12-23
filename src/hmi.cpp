@@ -97,7 +97,8 @@ constexpr uint32_t kBothEdges = GPIO_IRQ_EDGE_FALL | GPIO_IRQ_EDGE_RISE;
 // Tuning
 constexpr uint32_t kMaxFreq = 30000000;
 constexpr uint32_t kMinFreq = 30000;  // The VFO can't go much lower
-constexpr uint32_t kFreqFactor = 1;   // Factor between HMI and VFO frequency
+constexpr uint32_t kDefaultFreq = 7074000;
+constexpr uint32_t kFreqFactor = 1;  // Factor between HMI and VFO frequency
 constexpr int kNumDigits = 6;
 // Frequency digit increments
 constexpr uint32_t kStep[kNumDigits] = {10000000, 1000000, 100000,
@@ -137,6 +138,9 @@ constexpr int Size(const T (&)[kSize]) {
 }
 
 constexpr int kPttDebounce = 3;  // Nr of cycles for debounce
+
+// Settings are saved when they did not change for this nr of cycles (5 seconds)
+constexpr int kSaveDelay = 5000 / kLoopMs;
 
 /*
  * Display layout
@@ -184,12 +188,14 @@ const Hmi::State Hmi::kNextState[kNumEvents][kNumStates] = {
 
 Hmi* Hmi::instance_ = nullptr;
 
-// The stored options are the settings at startup: USB, Slow, 0dB and VOX off
-Hmi::Hmi(Dsp& dsp, Lcd& lcd, Relay& relay, Si5351& si5351)
+// The stored options are the settings at the first startup: USB, Slow, 0dB and
+// VOX off
+Hmi::Hmi(Dsp& dsp, Lcd& lcd, Relay& relay, Si5351& si5351, SettingsStore& store)
     : dsp_(dsp),
       lcd_(lcd),
       relay_(relay),
       si5351_(si5351),
+      store_(store),
       menus_{{"", nullptr, 0, 0, 0},
              {"Mode: ", kModeNames, Size(kModeNames), 0, 0},
              {"AGC: ", kAgcNames, Size(kAgcNames), 1, 0},
@@ -429,6 +435,7 @@ void Hmi::Evaluate() {
 
   UpdateAttenuator();
   UpdateFrequency();
+  SaveSettings();
 }
 
 // PTT detect and debounce, the input is active low
@@ -462,13 +469,64 @@ void Hmi::UpdateAttenuator() {
   }
 }
 
-// Update frequency and band filter, if the frequency was changed
-void Hmi::UpdateFrequency() {
-  if (!si5351_.Evaluate(0, kFreqFactor * (freq_ - Dsp::kFcOffset))) {
+Settings Hmi::GetSettings() const {
+  return {freq_, static_cast<uint8_t>(menus_[kModeMenu].stored),
+          static_cast<uint8_t>(menus_[kAgcMenu].stored),
+          static_cast<uint8_t>(menus_[kGainMenu].stored), 0};
+}
+
+// Restores the settings, except for values that are not valid.
+// VOX is not restored, so the radio can't transmit by itself at startup.
+void Hmi::LoadSettings() {
+  Settings settings;
+  if (store_.Load(&settings)) {
+    if ((settings.freq >= kMinFreq) && (settings.freq <= kMaxFreq)) {
+      freq_ = settings.freq;
+    }
+    const auto restore = [this](State state, int option) {
+      if (option < menus_[state].num_options) {
+        menus_[state].stored = option;
+      }
+    };
+    restore(kModeMenu, settings.mode);
+    // "None" holds the current gain. That is not known after a restart, so use
+    // the default instead.
+    if ((settings.agc < Size(kAgcSpeeds)) &&
+        (kAgcSpeeds[settings.agc] != AgcSpeed::kNone)) {
+      restore(kAgcMenu, settings.agc);
+    }
+    restore(kGainMenu, settings.gain);
+  }
+  saved_ = GetSettings();
+  previous_ = saved_;
+}
+
+// Saves the settings some time after the last change. Not during transmission,
+// because writing to flash interrupts the signal processing.
+void Hmi::SaveSettings() {
+  const Settings settings = GetSettings();
+  if (settings != previous_) {
+    previous_ = settings;
+    unchanged_count_ = 0;
+  }
+  if ((settings == saved_) || dsp_.tx_enabled()) {
     return;
   }
+  if (++unchanged_count_ >= kSaveDelay) {
+    unchanged_count_ = 0;  // After a failure, wait before trying again
+    if (store_.Save(settings)) {
+      saved_ = settings;
+    }
+  }
+}
+
+// Update frequency and band filter, if the frequency was changed
+void Hmi::UpdateFrequency() {
+  const uint32_t freq = freq_;  // The interrupt handler can change it
+  si5351_.Evaluate(0, kFreqFactor * (freq - Dsp::kFcOffset));
+
   int band = 0;
-  while ((band < kNumBands - 1) && (freq_ >= kBands[band].end_freq)) {
+  while ((band < kNumBands - 1) && (freq >= kBands[band].end_freq)) {
     ++band;
   }
   if (band != band_) {
@@ -515,9 +573,9 @@ void Hmi::Init() {
 
   // Initialize frequency
   state_ = kTune;
-  digit_ = 4;       // TUNE state: kHz active digit
-  freq_ = 7074000;  // Initial frequency
-  band_ = 4;        // Replaced by the first call of Evaluate()
+  digit_ = 4;  // TUNE state: kHz active digit
+  freq_ = kDefaultFreq;
+  LoadSettings();
 
   si5351_.SetPhase(Phase::k270Deg);  // Depends on mixer type
   si5351_.Evaluate(0, kFreqFactor * (freq_ - Dsp::kFcOffset));
@@ -529,7 +587,6 @@ void Hmi::Init() {
   for (const State state : {kModeMenu, kVoxMenu, kAgcMenu, kGainMenu}) {
     ApplySetting(state);
   }
-  relay_.SetBand(kBands[band_].filter);
 
   DrawLayout();
 }

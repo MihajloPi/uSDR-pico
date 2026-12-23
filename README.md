@@ -23,6 +23,7 @@ firmware. In this fork the firmware has been restructured and converted to C++.
 - Five switched band filters, a 10 dB preamplifier and 10 to 30 dB attenuation
 - Automatic gain control with two speeds
 - Push-to-talk and voice-activated transmission (VOX), with a time limit
+- Remembers the frequency, mode, AGC and gain when switched off
 - 320x240 colour display, rotary encoder and four buttons
 - Command shell over USB for testing and diagnostics
 - Two signal processing engines: frequency domain (FFT, the default) and time

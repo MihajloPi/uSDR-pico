@@ -16,6 +16,7 @@
 #include "dsp.h"
 #include "lcd.h"
 #include "relay.h"
+#include "settings_store.h"
 #include "si5351.h"
 
 namespace usdr {
@@ -25,7 +26,7 @@ namespace usdr {
  */
 class Hmi {
  public:
-  Hmi(Dsp& dsp, Lcd& lcd, Relay& relay, Si5351& si5351);
+  Hmi(Dsp& dsp, Lcd& lcd, Relay& relay, Si5351& si5351, SettingsStore& store);
   Hmi(const Hmi&) = delete;
   Hmi& operator=(const Hmi&) = delete;
 
@@ -76,10 +77,15 @@ class Hmi {
   void UpdateAttenuator();
   void UpdateFrequency();
 
+  Settings GetSettings() const;
+  void LoadSettings();
+  void SaveSettings();
+
   Dsp& dsp_;
   Lcd& lcd_;
   Relay& relay_;
   Si5351& si5351_;
+  SettingsStore& store_;
 
   State state_ = kTune;
   Menu menus_[kNumStates];  // Indexed with the state, kTune is not used
@@ -87,10 +93,14 @@ class Hmi {
   uint32_t freq_ = 0;     // Frequency from Tune state
   int digit_ = 0;         // Active tune digit, -1 when not tuning
   int stored_digit_ = 0;  // Backup of active tune digit
-  int band_ = 0;          // Index of the band filter in use
+  int band_ = -1;         // Index of the band filter in use
   int ptt_count_ = 0;     // Debounce counter
   // Set by the interrupt handler, the relays are switched in the main loop
   volatile bool attenuator_changed_ = false;
+
+  Settings saved_ = {};      // Settings in flash
+  Settings previous_ = {};   // Settings in the previous cycle
+  int unchanged_count_ = 0;  // Nr of cycles without changes
 };
 
 }  // namespace usdr

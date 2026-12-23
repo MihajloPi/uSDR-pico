@@ -27,8 +27,8 @@ one exception: source files end in `.cpp` instead of `.cc`.
 | The DSP engine | `kUseFftEngine` in `inc/usdr.h` |
 | Pins, I2C addresses, bus speeds | `inc/usdr.h` |
 | The crystal frequency of the VFO | `kXtalFreq` in `src/si5351.cpp` |
-| Startup frequency | `Hmi::Init()` in `src/hmi.cpp`, and `Si5351::Init()` |
-| Startup menu settings | The constructor of `Hmi` in `src/hmi.cpp` |
+| Frequency at first startup | `kDefaultFreq` in `src/hmi.cpp` |
+| Menu settings at first startup | The constructor of `Hmi` in `src/hmi.cpp` |
 | Tuning range, limits of the band filters | The constants at the top of `src/hmi.cpp` |
 | Colours of the display | The constants at the top of `src/hmi.cpp` |
 | VOX time | `kVoxLingerMs` in `src/dsp.cpp` |
@@ -56,12 +56,19 @@ Add it at the same position to both lists in `src/hmi.cpp`: the names, such as
 `kModeNames`, and the settings, such as `kModes`. Names have to fit in the 11 or
 12 characters that are left after the label.
 
+The radio saves the position in the list. If you change the order or remove an
+option, increase `kVersion` in `src/settings_store.cpp`. The radio then ignores
+the old settings.
+
 ### Adding a menu
 
 1. Add a state to `State` in `inc/hmi.h`, before `kNumStates`.
 2. In `src/hmi.cpp`, add a column to `kNextState`, an entry to `menus_` in the
    constructor, and a case to `ApplySetting()`.
 3. Add the state to the list in `Hmi::Init()` that applies the startup settings.
+4. To save the setting, add it to `Settings` in `inc/settings_store.h`, and to
+   `GetSettings()` and `LoadSettings()` in `src/hmi.cpp`. Increase `kVersion` in
+   `src/settings_store.cpp`.
 
 ## Pitfalls
 
@@ -112,6 +119,8 @@ ctest --test-dir build/test --output-on-failure
 |---|---|
 | `si5351_test.cpp` | VFO frequency for many tuning steps |
 | `dsp_test.cpp` | PTT, VOX, time limit, switching between receive and transmit, and AGC |
+| `settings_store_test.cpp` | Saving settings, also when the power fails |
+| `restore_test.cpp` | Startup with saved settings |
 | `firmware_test.cpp` | The complete firmware, operated with buttons and commands |
 | `simulator.cpp` | Simulates the pins, ADC, I2C chips and display |
 | `fake_sdk.h` | Replaces the headers of the Pico SDK |

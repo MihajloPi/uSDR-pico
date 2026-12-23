@@ -33,6 +33,7 @@ pico_sdk_init()
 # fix_fft.cpp	The FFT transformations in fixed point format
 # hmi.cpp	All user interaction, controlling freq, modulation, levels, etc
 # monitor.cpp	A tty shell on a serial interface
+# settings_store.cpp	Keeps the settings in flash memory
 # relay.cpp	Switching for the band filter and attenuator relays
 # font*.cpp	Graphical character fonts
 add_executable(uSDR-Pico 
@@ -47,6 +48,7 @@ add_executable(uSDR-Pico
 	src/hmi.cpp
 	src/monitor.cpp
 	src/relay.cpp
+	src/settings_store.cpp
 	src/fonts/font7spp.cpp
 	src/fonts/font8.cpp
 	src/fonts/font16.cpp
@@ -81,6 +83,8 @@ pico_enable_stdio_usb(uSDR-Pico 1)
 target_link_libraries(uSDR-Pico
         pico_stdlib
 		pico_multicore
+		pico_flash
+		hardware_flash
 		hardware_i2c
 		hardware_spi
 		hardware_pwm

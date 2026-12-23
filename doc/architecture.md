@@ -20,7 +20,7 @@ are placed in RAM, because reading instructions from flash can cause delays.
 ```mermaid
 flowchart TD
   main[main.cpp] --> Hmi & Monitor
-  Hmi --> Dsp & Lcd & Relay & Si5351
+  Hmi --> Dsp & Lcd & Relay & Si5351 & SettingsStore
   Monitor --> Hmi & Dsp & Lcd & Relay & Si5351
   Relay --> I2cDevice
   Si5351 --> I2cDevice
@@ -42,6 +42,7 @@ to the others in their constructor. Everything is in the namespace `usdr`.
 | `fix_fft.cpp` | | `FixFft()`, a fixed-point FFT |
 | `si5351.cpp` | `Si5351` | VFO |
 | `relay.cpp` | `Relay` | Band filter, preamplifier and attenuator relays |
+| `settings_store.cpp` | `SettingsStore` | Saves the settings in flash |
 | `lcd.cpp` | `Lcd` | Display driver for the ILI9341 |
 | `i2c_device.cpp` | `I2cDevice` | I2C transfers with a timeout |
 | `fonts/*.cpp` | | Character fonts |
@@ -63,7 +64,7 @@ Headers without a source file:
 2. VFO outputs off
 3. `Monitor`, which also starts USB
 4. `Lcd`
-5. `Hmi`, which also applies the default settings
+5. `Hmi`, which also loads and applies the settings
 6. `Si5351`, which switches the VFO outputs on
 7. `Dsp`, which starts core 1
 8. `Relay`
@@ -128,6 +129,21 @@ The cores share the members of `Dsp`. Core 0 only writes settings, such as the
 mode and the PTT state. Core 1 writes the levels and counters that core 0 shows.
 These are single `volatile` variables, which the processor reads or writes in one
 step, so no locks are used.
+
+## Saved settings
+
+`Hmi::SaveSettings()` saves the settings when they have not changed for
+5 seconds. `SettingsStore` writes them to the last two sectors (8 kB) of the
+flash memory.
+
+Flash can only be erased per sector of 4 kB, which wears it out. So each save
+uses the next page of 256 bytes, and a sector is erased only when its first page
+is needed again. Each record has a sequence number and a checksum. When the power
+fails during a save, the radio uses the previous record.
+
+No code can run from flash while it is written. `flash_safe_execute()` of the SDK
+therefore stops core 1 and all interrupts, which is why the radio does not save
+during a transmission.
 
 ## VFO
 

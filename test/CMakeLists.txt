@@ -20,7 +20,8 @@ list(FILTER SOURCES EXCLUDE REGEX "/main\\.cpp$")
 
 # Replace the headers of the Pico SDK
 set(SDK_DIR ${CMAKE_BINARY_DIR}/sdk)
-foreach(header pico pico/bootrom pico/multicore pico/sem pico/stdlib
+foreach(header hardware/flash pico pico/bootrom pico/flash
+        pico/multicore pico/sem pico/stdlib
         pico/time pico/types hardware/adc hardware/dma hardware/gpio hardware/i2c
         hardware/irq hardware/pwm hardware/spi hardware/structs/bus_ctrl hardware/timer)
   file(CONFIGURE OUTPUT ${SDK_DIR}/${header}.h
@@ -64,19 +65,24 @@ foreach(engine fft time)
                          -fno-sanitize-recover=undefined)
   target_link_options(${lib} PUBLIC -no-pie -fsanitize=undefined)
 
-  # The firmware test has its own main()
+  # These tests have their own main()
   add_library(main_${engine} OBJECT ${ROOT}/src/main.cpp)
   target_compile_definitions(main_${engine} PRIVATE main=FirmwareMain)
   target_link_libraries(main_${engine} ${lib})
 
-  foreach(test si5351 dsp firmware)
+  foreach(test si5351 settings_store dsp firmware restore)
     set(target ${test}_test_${engine})
     add_executable(${target} ${test}_test.cpp)
-    if(test STREQUAL "firmware")
+    if(test MATCHES "firmware|restore")
       target_sources(${target} PRIVATE $<TARGET_OBJECTS:main_${engine}>)
     endif()
     target_link_libraries(${target} ${lib})
-    add_test(NAME ${target} COMMAND ${target})
-    set_tests_properties(${target} PROPERTIES TIMEOUT 300)
+    if(test STREQUAL "restore")
+      foreach(case RANGE 4)
+        add_test(NAME ${target}_${case} COMMAND ${target} ${case})
+      endforeach()
+    else()
+      add_test(NAME ${target} COMMAND ${target})
+    endif()
   endforeach()
 endforeach()

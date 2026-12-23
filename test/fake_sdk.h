@@ -104,6 +104,20 @@ struct bus_ctrl_hw_t {
 extern bus_ctrl_hw_t fake_bus_ctrl;
 #define bus_ctrl_hw (&fake_bus_ctrl)
 
+// Flash. fake_flash is the entire flash memory.
+#define PICO_OK                  0
+#define PICO_ERROR_NOT_PERMITTED (-4)
+#define FLASH_PAGE_SIZE          (1u << 8)
+#define FLASH_SECTOR_SIZE        (1u << 12)
+#define PICO_FLASH_SIZE_BYTES    (2 * 1024 * 1024)
+extern uint8_t fake_flash[PICO_FLASH_SIZE_BYTES];
+#define XIP_BASE reinterpret_cast<uintptr_t>(fake_flash)
+void flash_range_erase(uint32_t offset, size_t count);
+void flash_range_program(uint32_t offset, const uint8_t* data, size_t count);
+bool flash_safe_execute_core_init();
+int flash_safe_execute(void (*function)(void*), void* param,
+                       uint32_t timeout_ms);
+
 // PWM
 uint pwm_gpio_to_slice_num(uint pin);
 void pwm_set_clkdiv_int_frac(uint slice, uint8_t integer, uint8_t fraction);

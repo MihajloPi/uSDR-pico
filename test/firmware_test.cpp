@@ -6,6 +6,7 @@
 #include <stdlib.h>
 
 #include "dsp.h"
+#include "settings_store.h"
 #include "simulator.h"
 #include "usdr.h"
 
@@ -65,6 +66,49 @@ void TestGainMenu() {
   Press(usdr::kPinButtonAccept);
   EXPECT(sim::GetI2cRegister(usdr::kI2cAddressRx, 0) == 0x00);
   Press(usdr::kPinButtonCancel);  // Back to tuning
+}
+
+// Returns the settings that the radio would use after a restart
+usdr::Settings GetStoredSettings() {
+  usdr::SettingsStore store;
+  usdr::Settings settings = {};
+  store.Load(&settings);
+  return settings;
+}
+
+void TestSavingSettings() {
+  sim::Run(6);
+  const int start = GetStoredSettings().freq;
+
+  Turn(true);  // Still at the 10 MHz digit
+  sim::Run(4);
+  EXPECT(static_cast<int>(GetStoredSettings().freq) == start);  // Too early
+  Turn(false);
+  Turn(true);
+  sim::Run(4);
+  EXPECT(static_cast<int>(GetStoredSettings().freq) == start);
+  sim::Run(2);
+  EXPECT(GetStoredSettings().freq == kStartFrequency + 10000000);
+
+  // Wait for the end of a transmission
+  Turn(false);
+  sim::SetPin(usdr::kPinPttIn, false);
+  sim::Run(20);
+  EXPECT(GetStoredSettings().freq == kStartFrequency + 10000000);
+  sim::SetPin(usdr::kPinPttIn, true);
+  sim::Run(6);
+  EXPECT(GetStoredSettings().freq == kStartFrequency);
+
+  Press(usdr::kPinButtonCancel);  // Mode menu
+  Turn(true);
+  Press(usdr::kPinButtonAccept);  // LSB
+  sim::Run(6);
+  EXPECT(GetStoredSettings().mode == 1);
+  Turn(false);
+  Press(usdr::kPinButtonAccept);
+  Press(usdr::kPinButtonCancel);
+  sim::Run(6);
+  EXPECT(GetStoredSettings().mode == 0);
 }
 
 void TestPtt() {
@@ -133,6 +177,7 @@ int main() {
   sim::CaptureOutput([] { sim::Run(2); });
   TestTuning();
   TestGainMenu();
+  TestSavingSettings();
   TestPtt();
   TestCommands();
   TestLcdCommand();
