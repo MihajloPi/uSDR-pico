@@ -83,9 +83,21 @@ Weak signals are amplified to use the full range of the calculations:
 
 | Direction | Target | Speed |
 |---|---|---|
-| Receive, FFT engine | 1023 / RSSI | One step per sample |
+| Receive, FFT engine | 1023 / RSSI | Set by the AGC menu |
 | Receive, time domain engine | Fixed at 1 | |
 | Transmit | 2047 / audio level | Immediate |
+
+`Dsp::UpdateIfGain()` moves the receive gain towards its target by a fixed
+fraction of the difference per sample, which gives an exponential curve:
+
+| AGC | Signal gets stronger (attack) | Signal fades (decay) |
+|---|---|---|
+| Slow | 1/4096, or 0.26 s | 1/8192, or 0.52 s |
+| Fast | 1/64, or 4 ms | 1/8192, or 0.52 s |
+| None | Gain is held | Gain is held |
+
+The RSSI filter adds its own 0.26 seconds, so the total response is slower. Until
+the gain has adapted, strong signals are limited to the 16-bit range of the FFT.
 
 ### VOX
 

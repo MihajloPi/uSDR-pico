@@ -10,6 +10,7 @@
 #define USDR_PICO_MONITOR_H_
 
 #include "dsp.h"
+#include "hmi.h"
 #include "lcd.h"
 #include "relay.h"
 #include "si5351.h"
@@ -18,8 +19,8 @@ namespace usdr {
 
 class Monitor {
  public:
-  Monitor(Dsp& dsp, Lcd& lcd, Relay& relay, Si5351& si5351)
-      : dsp_(dsp), lcd_(lcd), relay_(relay), si5351_(si5351) {}
+  Monitor(Dsp& dsp, Hmi& hmi, Lcd& lcd, Relay& relay, Si5351& si5351)
+      : dsp_(dsp), hmi_(hmi), lcd_(lcd), relay_(relay), si5351_(si5351) {}
   Monitor(const Monitor&) = delete;
   Monitor& operator=(const Monitor&) = delete;
 
@@ -58,6 +59,7 @@ class Monitor {
   bool IsWrite() const;
 
   Dsp& dsp_;
+  Hmi& hmi_;
   Lcd& lcd_;
   Relay& relay_;
   Si5351& si5351_;

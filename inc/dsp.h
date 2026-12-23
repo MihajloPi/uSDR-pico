@@ -49,13 +49,13 @@ class Dsp {
 
   void SetMode(Mode mode) { mode_ = mode; }
   void SetVox(VoxLevel level);
-  void SetAgc(AgcSpeed speed);
+  void SetAgc(AgcSpeed speed) { agc_speed_ = speed; }
 
-  // Transmission starts when PTT or VOX is active
+  // Transmission starts when PTT or VOX is active, or when forced
   void SetPtt(bool active) { ptt_active_ = active; }
 
-  // Overrides the transmit state, until the next block is processed
-  void ForceTx(bool enable) { tx_enabled_ = enable; }
+  // Keeps transmitting while enabled, regardless of PTT and VOX
+  void ForceTx(bool enable) { tx_forced_ = enable; }
   bool tx_enabled() const { return tx_enabled_; }
 
   // Returns S value 1-9, or 91-94 for S9 +10dB to S9 +40dB
@@ -83,6 +83,7 @@ class Dsp {
   void StartAdc();
   void ProcessSample();
   void UpdateBias();
+  void UpdateIfGain();
   void UpdateVox();
 
   uint16_t rssi_level() const { return rssi_ >> 16; }
@@ -97,11 +98,11 @@ class Dsp {
 
   volatile Mode mode_ = Mode::kUsb;
   volatile bool ptt_active_ = false;
+  volatile bool tx_forced_ = false;
   volatile bool tx_enabled_ = false;  // TX branch active
 
-  // Set by SetAgc(), but not used yet. See dsp.cpp
-  volatile uint16_t agc_attack_ = 32766;
-  volatile uint16_t agc_decay_ = 32766;
+  volatile AgcSpeed agc_speed_ = AgcSpeed::kSlow;
+  int32_t if_gain_ = 1 << 16;  // Integrator for if_agc_ (fixed point 16.16)
 
   volatile uint16_t vox_count_ = 0;  // Linger time in # of blocks
   volatile uint16_t vox_level_ = 0;  // Threshold, 0 when VOX is disabled

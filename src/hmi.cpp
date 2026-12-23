@@ -96,8 +96,8 @@ constexpr uint32_t kBothEdges = GPIO_IRQ_EDGE_FALL | GPIO_IRQ_EDGE_RISE;
 
 // Tuning
 constexpr uint32_t kMaxFreq = 30000000;
-constexpr uint32_t kMinFreq = 100;
-constexpr uint32_t kFreqFactor = 1;  // Factor between HMI and VFO frequency
+constexpr uint32_t kMinFreq = 30000;  // The VFO can't go much lower
+constexpr uint32_t kFreqFactor = 1;   // Factor between HMI and VFO frequency
 constexpr int kNumDigits = 6;
 // Frequency digit increments
 constexpr uint32_t kStep[kNumDigits] = {10000000, 1000000, 100000,
@@ -267,7 +267,8 @@ void Hmi::HandleMenuEvent(Menu& menu, Event event) {
   }
 }
 
-// Activates the stored option of a menu
+// Activates the stored option of a menu. This is called from the interrupt
+// handler, so it may not use the I2C bus.
 void Hmi::ApplySetting(State state) {
   const int option = menus_[state].stored;
   switch (state) {
@@ -278,7 +279,7 @@ void Hmi::ApplySetting(State state) {
       dsp_.SetAgc(kAgcSpeeds[option]);
       break;
     case kGainMenu:
-      relay_.SetAttenuator(kGains[option]);
+      attenuator_changed_ = true;
       break;
     case kVoxMenu:
       dsp_.SetVox(kVoxLevels[option]);
@@ -426,6 +427,7 @@ void Hmi::Evaluate() {
   DrawFrequency();
   DrawMenu();
 
+  UpdateAttenuator();
   UpdateFrequency();
 }
 
@@ -449,6 +451,14 @@ void Hmi::UpdatePtt() {
       break;
     default:  // Still debouncing, keep current state
       break;
+  }
+}
+
+// Switch the attenuator and preamplifier relays, if the gain was changed
+void Hmi::UpdateAttenuator() {
+  if (attenuator_changed_) {
+    attenuator_changed_ = false;
+    relay_.SetAttenuator(kGains[menus_[kGainMenu].stored]);
   }
 }
 

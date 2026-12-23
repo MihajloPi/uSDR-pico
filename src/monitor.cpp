@@ -18,8 +18,6 @@
 #include "pico/bootrom.h"
 #include "pico/stdlib.h"
 
-#include "lcd_colors.h"
-
 namespace usdr {
 namespace {
 
@@ -113,7 +111,7 @@ void Monitor::TestLcd() {
   // NOTE: this is the only SDK way to read from stdin
   while (getchar_timeout_us(kReadTimeoutUs) == PICO_ERROR_TIMEOUT) {
   }
-  lcd_.Clear(0, 0, Lcd::kWidth, Lcd::kHeight, kBlack);
+  hmi_.Redraw();
 }
 
 // Toggles the PTT status, overriding the HW signal

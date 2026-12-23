@@ -21,7 +21,7 @@ are placed in RAM, because reading instructions from flash can cause delays.
 flowchart TD
   main[main.cpp] --> Hmi & Monitor
   Hmi --> Dsp & Lcd & Relay & Si5351
-  Monitor --> Dsp & Lcd & Relay & Si5351
+  Monitor --> Hmi & Dsp & Lcd & Relay & Si5351
   Relay --> I2cDevice
   Si5351 --> I2cDevice
   Dsp --> Engine[FftEngine<br>or TimeEngine]
@@ -74,7 +74,7 @@ A timer releases a semaphore every 100 ms. The main loop waits for it, and then
 calls:
 
 - `Hmi::Evaluate()`, which reads the PTT input, redraws the display, and updates
-  the VFO and band filter when the frequency has changed.
+  the relays and the VFO when the gain setting or frequency has changed.
 - `Monitor::Evaluate()`, which handles at most one typed character.
 
 Buttons and the encoder cause an interrupt. The handler, `Hmi::OnGpio()`, turns

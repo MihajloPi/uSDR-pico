@@ -34,6 +34,9 @@ class Hmi {
   // Refreshes the display and applies the settings. To be called regularly.
   void Evaluate();
 
+  // Restores the complete display, after it was used for something else
+  void Redraw() { DrawLayout(); }
+
  private:
   enum State { kTune, kModeMenu, kAgcMenu, kGainMenu, kVoxMenu, kNumStates };
   enum Event {
@@ -70,6 +73,7 @@ class Hmi {
   void DrawFrequency();
   void DrawMenu();
   void UpdatePtt();
+  void UpdateAttenuator();
   void UpdateFrequency();
 
   Dsp& dsp_;
@@ -85,6 +89,8 @@ class Hmi {
   int stored_digit_ = 0;  // Backup of active tune digit
   int band_ = 0;          // Index of the band filter in use
   int ptt_count_ = 0;     // Debounce counter
+  // Set by the interrupt handler, the relays are switched in the main loop
+  volatile bool attenuator_changed_ = false;
 };
 
 }  // namespace usdr

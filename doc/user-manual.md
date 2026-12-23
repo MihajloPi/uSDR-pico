@@ -40,7 +40,7 @@ selected.
 1. Select a digit with **Left** and **Right**.
 2. Turn the encoder to change it. The new frequency is used immediately.
 
-The range is 100 Hz to 30 MHz. The matching band filter is selected
+The range is 30 kHz to 30 MHz. The matching band filter is selected
 automatically:
 
 | Frequency | Filter |
@@ -70,7 +70,10 @@ automatically:
 - **Gain** switches the attenuators and the preamplifier on the RX board.
 - **Vox** sets the audio level that starts a transmission. *Low* is the most
   sensitive: it needs the lowest level.
-- **AGC** has no effect yet, see [known limitations](#known-limitations).
+- **AGC** (automatic gain control) sets how fast the gain is reduced when a
+  signal gets stronger. With *Slow* this takes about a second, with *Fast* about
+  0.1 seconds. When the signal fades, the gain takes a few seconds to recover in
+  both cases. *None* holds the gain at its current value.
 
 Settings are not stored. The radio always starts with the values above.
 
@@ -109,7 +112,10 @@ The shell reads ten characters per second, so pasted text appears slowly.
 | `rx r` | Show the preamplifier and attenuator relays |
 | `rx w <value>` | Switch the preamplifier and attenuator relays |
 | `lt` | Show a test pattern on the display, until you press a key |
-| `pt` | Toggle transmission, see [known limitations](#known-limitations) |
+| `pt` | Start transmitting, or stop when used again |
+
+> [!CAUTION]
+> `pt` keeps transmitting until you use it again, or restart the radio.
 
 Anything else shows a list of the commands.
 
@@ -134,21 +140,13 @@ much of the available time one block takes (FFT engine only).
 
 ## Known limitations
 
-These follow from the source code. Most also apply to the original C firmware.
+These also apply to the original C firmware.
 
-- **Wrong frequency after a large step.** When a new frequency needs other VFO
-  divider settings, these are calculated from the *previous* frequency. The
-  radio is then off frequency until you tune once more. Turn the encoder one
-  step back and forth after changing bands.
-- **The AGC menu has no effect.** The setting is stored, but not used. The FFT
-  engine always controls the gain automatically, at a fixed speed.
+- **The time domain engine has no AGC.** The AGC menu only affects the FFT
+  engine, which is the default.
 - **CW is incomplete.** Transmission is not implemented, and the display does
   not correct for the 900 Hz tone: tune 900 Hz below a CW signal to hear it. The
   time domain engine does not support CW at all.
-- **The `pt` command has little effect.** The signal processing sets the
-  transmit state again after each block, so the toggle lasts 33 ms at most.
 - **Reception below 3 MHz is limited.** The VFO outputs do not keep their
   90 degree phase difference there, so the other sideband is not suppressed
   properly.
-- **The display is not restored after `lt`.** The background and button symbols
-  stay away until you restart the radio.

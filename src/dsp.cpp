@@ -37,7 +37,6 @@ constexpr int kChannelA = 2;
  * AGC reference level is log2(0x40) = 6, where 0x40 is the MSB of half
  * kDacRange
  * 1/decay and 1/attack are multipliers before agc_gain value integrator
- * These values should ultimately be set by the HMI.
  * The time it takes to a gain change is the ( (Set time)/(signal delta) ) /
  * samplerate
  * So when delta is 1, and attack is 64, the time is 64/15625 = 4msec (fast
@@ -45,10 +44,10 @@ constexpr int kChannelA = 2;
  * The decay time is about 100x this value
  * Slow attack would be about 4096
  */
-constexpr uint16_t kAgcDecay = 8192;
-constexpr uint16_t kAgcAttackFast = 64;
-constexpr uint16_t kAgcAttackSlow = 4096;
-constexpr uint16_t kAgcDisabled = 32766;
+// These are powers of 2, to avoid divisions
+constexpr int kAgcDecayShift = 13;       // 8192
+constexpr int kAgcAttackFastShift = 6;   // 64
+constexpr int kAgcAttackSlowShift = 12;  // 4096
 constexpr int kIfAgcTop = 1023;
 constexpr int kTxAgcTop = 2047;
 
@@ -73,13 +72,10 @@ __force_inline uint32_t FilterLevel(uint32_t average, int32_t level) {
   return average + (delta >> kLevelShift);
 }
 
-/*
- * Calculates the gain needed to bring level to top.
- * The level is 0 for weak signals, the gain is then as high as possible. This
- * is also what the division by zero handler of the SDK returns.
- */
+// Calculates the gain needed to bring level to top. The result is 1 to top.
 __force_inline int32_t GainFor(int32_t top, uint16_t level) {
-  return (level == 0) ? INT32_MAX : top / level;
+  const int32_t gain = (level == 0) ? top : top / level;
+  return (gain == 0) ? 1 : gain;
 }
 
 /*
@@ -175,23 +171,6 @@ int Dsp::GetSMeter() const {
     }
   }
   return 1;
-}
-
-void Dsp::SetAgc(AgcSpeed speed) {
-  switch (speed) {
-    case AgcSpeed::kNone:
-      agc_attack_ = kAgcDisabled;
-      agc_decay_ = kAgcDisabled;
-      break;
-    case AgcSpeed::kSlow:
-      agc_attack_ = kAgcAttackSlow;
-      agc_decay_ = kAgcDecay;
-      break;
-    case AgcSpeed::kFast:
-      agc_attack_ = kAgcAttackFast;
-      agc_decay_ = kAgcDecay;
-      break;
-  }
 }
 
 // The level of detection is derived from the maximum ADC range.
@@ -297,18 +276,12 @@ void __not_in_flash("Dsp") Dsp::ProcessSample() {
   // Then determine IF AGC wrt to top level
   if (!tx_enabled_) {
     rssi_ = FilterLevel(rssi_, Magnitude(result[kChannelI], result[kChannelQ]));
-    // This is meant to scale the IF signal. Fairly crude mechanism, should
-    // react slower.
-    const int32_t wanted_gain = GainFor(kIfAgcTop, rssi_level());
-    uint16_t gain = if_agc_;
-    gain += (wanted_gain > gain) ? 1 : -1;
-    if_agc_ = (gain == 0) ? 1 : gain;
+    UpdateIfGain();
   }
 
   // Likewise, derive VOX level from Audio sample amplitude
   audio_level_ = FilterLevel(audio_level_, Abs(result[kChannelA]));
-  const uint16_t tx_gain = GainFor(kTxAgcTop, audio_level());
-  tx_agc_ = (tx_gain == 0) ? 1 : tx_gain;
+  tx_agc_ = GainFor(kTxAgcTop, audio_level());
 
   // Exchange samples, and signal background processing when a block is ready
   bool ready;
@@ -323,6 +296,23 @@ void __not_in_flash("Dsp") Dsp::ProcessSample() {
     ++block_overrun_;
     sem_release(&block_ready_);
   }
+}
+
+// Moves the IF gain towards the value needed for the current RSSI. The attack
+// time applies when the signal gets stronger, the decay time when it fades.
+void __not_in_flash("Dsp") Dsp::UpdateIfGain() {
+  const int32_t delta = (GainFor(kIfAgcTop, rssi_level()) << 16) - if_gain_;
+  switch (agc_speed_) {
+    case AgcSpeed::kNone:  // Hold the current gain
+      break;
+    case AgcSpeed::kSlow:
+      if_gain_ += delta >> ((delta < 0) ? kAgcAttackSlowShift : kAgcDecayShift);
+      break;
+    case AgcSpeed::kFast:
+      if_gain_ += delta >> ((delta < 0) ? kAgcAttackFastShift : kAgcDecayShift);
+      break;
+  }
+  if_agc_ = if_gain_ >> 16;
 }
 
 // Low pass filtering for bias_, based on running average.
@@ -430,7 +420,7 @@ void __not_in_flash("Dsp") Dsp::Run() {
     }
 
     /** Activate transmission **/
-    tx_enabled_ = vox_active_ || ptt_active_;
+    tx_enabled_ = vox_active_ || ptt_active_ || tx_forced_;
 
     --block_overrun_;
     engine_.CaptureLoad();

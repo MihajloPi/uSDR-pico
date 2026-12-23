@@ -79,8 +79,8 @@ arm-none-eabi-objdump -dC build/uSDR-Pico.elf | less
 `or` to check for overruns.
 
 **Do not use I2C in interrupt handlers.** A transfer could interrupt another one.
-The Gain menu currently breaks this rule: it switches the relays from the button
-interrupt.
+For example, the button interrupt only marks that the Gain menu was changed. The
+main loop then switches the relays, in `Hmi::UpdateAttenuator()`.
 
 **Watch the stack.** The SDK reserves 2 kB per core. `Lcd::PutChar()` uses
 3.3 kB by itself, for the pixels of one character. It fits in the 4 kB memory

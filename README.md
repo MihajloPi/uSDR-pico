@@ -12,15 +12,16 @@ by Arjan te Marvelde (PE1ATM), who designed the hardware and wrote the original
 firmware. In this fork the firmware has been restructured and converted to C++.
 
 > [!NOTE]
-> This is a platform for experiments, not a finished kit. The C++ firmware
-> matches the C version in simulation, but has not been tested on a radio yet.
-> See the [known limitations](doc/user-manual.md#known-limitations).
+> This is a platform for experiments, not a finished kit. The C++ firmware has
+> been tested in simulation, but not on a radio yet. See the
+> [known limitations](doc/user-manual.md#known-limitations).
 
 ## Features
 
-- Tuning from 100 Hz to 30 MHz in steps of 100 Hz to 10 MHz
+- Tuning from 30 kHz to 30 MHz in steps of 100 Hz to 10 MHz
 - USB, LSB and AM, plus CW reception
 - Five switched band filters, a 10 dB preamplifier and 10 to 30 dB attenuation
+- Automatic gain control with two speeds
 - Push-to-talk and voice-activated transmission (VOX)
 - 320x240 colour display, rotary encoder and four buttons
 - Command shell over USB for testing and diagnostics
@@ -42,6 +43,62 @@ The mixer board converts a slice of the RF spectrum down to two low frequency
 signals, I and Q. The Pico samples these 15,625 times per second and calculates
 the audio. For transmission, it does the reverse. One processor core does the
 signal processing, the other handles the display and controls.
+
+## A look inside
+
+The radio consists of five boards of 51 x 94 mm, stacked in a holder and
+connected by a bus.
+
+<p>
+  <img src="doc/images/enclosure.jpg" alt="Inside of the enclosure, with the power supply at the top and the stack of boards below it" height="380">
+  <img src="doc/images/mechanical-layout.png" alt="Drawing of the power supply and the five boards in the enclosure" height="380">
+</p>
+
+These are the most important parts of the v4.0 schematics. Click on one for the
+complete schematic and a description of the board.
+
+### Processor
+
+The Raspberry Pi Pico connects directly to the controls and the display on the
+left. On the right, resistors bias its ADC inputs at half their range, and simple
+RC filters turn its PWM outputs into the transmit signals.
+
+[![Schematic detail: the Raspberry Pi Pico and its connections](doc/images/detail-pico.png)](doc/hardware.md#cpu-io-board)
+
+### Receive mixer
+
+An FST3253 switch connects the antenna signal to four capacitors in turn, at the
+rate of the VFO. The voltages on the capacitors are the signal at 0, 90, 180 and
+270 degrees. Two amplifiers combine these into the two signals I and Q.
+
+[![Schematic detail: the FST3253 receive mixer and I/Q amplifiers](doc/images/detail-receive-mixer.png)](doc/hardware.md#mixer-board)
+
+### Receiver gain
+
+Relays switch a preamplifier and two attenuators into the signal path. The
+firmware combines them to -30, -20, -10, 0 or +10 dB.
+
+[![Schematic detail: the preamplifier and two attenuators](doc/images/detail-rx-gain.png)](doc/hardware.md#rx-board)
+
+### Transmitter
+
+A small push-pull amplifier should deliver about 500 mW. The relay on the right
+switches the antenna between the transmitter and the receiver.
+
+[![Schematic detail: the power amplifier and antenna relay](doc/images/detail-tx-amplifier.png)](doc/hardware.md#tx-board)
+
+> [!CAUTION]
+> The 30 MHz low pass filter does not suppress the harmonics of the lower bands
+> enough. Add a filter before you transmit on an antenna.
+
+### Band filters
+
+The firmware selects one of five filters for the tuned frequency. The graph shows
+their calculated response.
+
+[![Schematic detail: the five band filters](doc/images/detail-band-filters.png)](doc/hardware.md#bpf-board)
+
+![Calculated response of the five band filters](doc/images/bpf-response.png)
 
 ## Quick start
 
@@ -91,6 +148,13 @@ The original PDF manuals are kept as an [archive](doc/README.md#pdf-archive).
 - Add a waterfall display as tuning aid
 - Support the Pico 2
 - Audio over USB
+
+## History
+
+The project started in 2021. This early prototype on a breadboard, with a 16x2
+character display, is tuned to the 40 m FT8 frequency:
+
+<img src="doc/FT8-40m-2.jpg" alt="Early prototype on a breadboard, tuned to 7074 kHz" width="600">
 
 ## License
 

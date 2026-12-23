@@ -40,7 +40,7 @@ usdr::Relay relay(i2c0);
 usdr::Lcd lcd(spi1);
 usdr::Dsp dsp;
 usdr::Hmi hmi(dsp, lcd, relay, si5351);
-usdr::Monitor monitor(dsp, lcd, relay, si5351);
+usdr::Monitor monitor(dsp, hmi, lcd, relay, si5351);
 
 repeating_timer_t led_timer;
 repeating_timer_t loop_timer;

@@ -112,6 +112,12 @@ constexpr int kBin3000 = 197;  // 3000Hz bin
 // Scale factor from FFT output to DAC range
 constexpr int kOutputScale = 256;  // !!! Why 256 ???
 
+// Limits the value to the range of the sample buffers
+__force_inline int16_t Saturate(int32_t value) {
+  return (value > INT16_MAX) ? INT16_MAX
+                             : ((value < INT16_MIN) ? INT16_MIN : value);
+}
+
 __force_inline int NextBuffer(int buffer) {
   return (buffer < 2) ? buffer + 1 : 0;
 }
@@ -119,15 +125,15 @@ __force_inline int NextBuffer(int buffer) {
 }  // namespace
 
 bool __not_in_flash("FftEngine") FftEngine::ExchangeTx(int32_t a) {
-  a_buf_[active_][tick_] = static_cast<int16_t>(a);
+  a_buf_[active_][tick_] = Saturate(a);
   pwm_set_gpio_level(kPinDacI, i_buf_[active_][tick_] + kDacBias);
   pwm_set_gpio_level(kPinDacQ, q_buf_[active_][tick_] + kDacBias);
   return Advance();
 }
 
 bool __not_in_flash("FftEngine") FftEngine::ExchangeRx(int32_t i, int32_t q) {
-  i_buf_[active_][tick_] = static_cast<int16_t>(i);
-  q_buf_[active_][tick_] = static_cast<int16_t>(q);
+  i_buf_[active_][tick_] = Saturate(i);
+  q_buf_[active_][tick_] = Saturate(q);
 
   /*** ==> Need to insert RX_AGC mechanism here ***/
 

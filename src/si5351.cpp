@@ -210,6 +210,8 @@ constexpr uint8_t kPllAReset = 0b00101100;
 constexpr uint32_t kXtalFreq = 25001414;
 constexpr uint32_t kVcoLow = 400000000;  // Should be 600MHz, but 400 works too
 constexpr uint32_t kVcoHigh = 900000000;
+constexpr uint32_t kVcoTarget = 700000000;  // Used to choose MSi
+constexpr uint32_t kMaxMsi = 126;    // Limited by the phase offset register
 constexpr uint32_t kPllC = 1000000;  // Parameter c for PLL-A and -B setting
 
 constexpr uint8_t Byte0(uint32_t value) { return value & 0xff; }
@@ -373,7 +375,8 @@ bool Si5351::Evaluate(int index, uint32_t freq) {
   }
 
   Vfo& vfo = vfo_[index];
-  const uint32_t fvco = freq * vfo.msi * vfo.ri;  // Required Fvco
+  // Required Fvco with the current dividers, may need more than 32 bits
+  const uint64_t fvco = static_cast<uint64_t>(freq) * vfo.msi * vfo.ri;
   if ((fvco >= kVcoLow) && (fvco < kVcoHigh)) {
     vfo.msn = static_cast<double>(fvco) / kXtalFreq;
     WriteMsn(index);
@@ -382,15 +385,11 @@ bool Si5351::Evaluate(int index, uint32_t freq) {
     // Otherwise use just 32 and 128
     vfo.ri = (freq < 1000000) ? 128 : ((freq < 3000000) ? 32 : 1);
 
-    if ((freq < 6000000) && (vfo.ri == 1)) {
-      vfo.msi = 126;  // Low end of Ri=1 range: maximum MSi
-    } else {
-      vfo.msi = (700000000 / (freq * vfo.ri)) & 0xfe;  // Fvco=700MHz
-    }
+    // MSi must be even. The maximum is used at the low end of the Ri=1 range
+    const uint32_t msi = (kVcoTarget / (freq * vfo.ri)) & ~1u;
+    vfo.msi = (msi > kMaxMsi) ? kMaxMsi : msi;
 
-    // NOTE: this still uses the previous frequency. The next change within
-    // range corrects it.
-    vfo.msn = static_cast<double>(vfo.msi) * vfo.ri * vfo.freq / kXtalFreq;
+    vfo.msn = static_cast<double>(freq) * vfo.msi * vfo.ri / kXtalFreq;
     vfo.phase = (index == 1) ? Phase::k0Deg : Phase::k270Deg;  // Hard coded
 
     WriteMsn(index);
